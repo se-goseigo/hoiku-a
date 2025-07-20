@@ -64,6 +64,7 @@
         let currentStage = 1; // げんざいのステージ
         let player = {x: 1, y: 1, maxBombs: 1, bombPower: 1}; // プレイヤーのじょうほう
         let enemies = []; // てきのリスト
+        let dragonFires = []; // ドラゴンのほのおのリスト
         let bombs = []; // ばくだんのリスト
         let explosions = []; // ばくはつのじょうほう
         let map = []; // マップのじょうほう
@@ -75,9 +76,9 @@
 
         // ステージじょうほう
         const stages = {
-            1: {name: 'そうげん', bgColor: '#90EE90', enemies: 1},
-            2: {name: 'やま', bgColor: '#8B7355', enemies: 2}, 
-            3: {name: 'そら', bgColor: '#87CEEB', enemies: 3}
+            1: {name: 'そうげん', bgColor: '#90EE90', enemies: 1}, // ドラゴンなし
+            2: {name: 'やま', bgColor: '#8B7355', enemies: 3}, // ドラゴン1ひき＋ふつうのてき2ひき
+            3: {name: 'そら', bgColor: '#87CEEB', enemies: 5} // ドラゴン2ひき＋ふつうのてき3ひき
         };
 
         // ステージイントロをひょうじ
@@ -161,6 +162,7 @@
             bombs = [];
             explosions = [];
             items = [];
+            dragonFires = [];
             gameRunning = true;
         }
 
@@ -188,6 +190,14 @@
             enemies = [];
             const enemyTypes = ['dinosaur', 'bird', 'robot'];
             
+            // ドラゴンのかず（ステージべつ）
+            let dragonCount = 0;
+            if (currentStage === 2) dragonCount = 1; // 2面：ドラゴン1ひき
+            if (currentStage === 3) dragonCount = 2; // 3面：ドラゴン2ひき
+            
+            // ふつうのてき
+            const normalEnemyCount = count - dragonCount;
+            
             for (let i = 0; i < count; i++) {
                 let x, y;
                 do {
@@ -195,13 +205,24 @@
                     y = Math.floor(Math.random() * (GRID_SIZE - 2)) + 1;
                 } while (map[y][x] !== 0 || (x === 1 && y === 1)); // プレイヤーとかさならないように
                 
-                const type = enemyTypes[Math.min(currentStage - 1, enemyTypes.length - 1)];
+                let type, speed;
+                if (i >= normalEnemyCount) {
+                    // ドラゴン
+                    type = 'dragon';
+                    speed = 400; // ドラゴンはちゅうくらいのはやさ
+                } else {
+                    type = enemyTypes[Math.min(currentStage - 1, enemyTypes.length - 1)];
+                    speed = type === 'bird' ? 300 : 500;
+                }
+                
                 enemies.push({
                     x: x,
                     y: y,
                     type: type,
                     direction: 0,
-                    speed: type === 'bird' ? 300 : 500 // とりははやい
+                    speed: speed,
+                    fireTimer: 0, // ドラゴンようのほのおタイマー
+                    lastFireTime: 0 // さいごにほのおをはいたじかん
                 });
             }
         }
@@ -364,6 +385,15 @@
             // たびびとをかく（ファミコンふう）
             drawTraveler(player.x * CELL_SIZE, player.y * CELL_SIZE);
 
+            // ドラゴンのほのおをかく
+            dragonFires.forEach(fire => {
+                ctx.fillStyle = '#FF6600';
+                ctx.fillRect(fire.x * CELL_SIZE + 10, fire.y * CELL_SIZE + 10, CELL_SIZE - 20, CELL_SIZE - 20);
+                // ほのおのコア（あか）
+                ctx.fillStyle = '#FF0000';
+                ctx.fillRect(fire.x * CELL_SIZE + 20, fire.y * CELL_SIZE + 20, CELL_SIZE - 40, CELL_SIZE - 40);
+            });
+
             // てきをかく（ファミコンふう）
             enemies.forEach(enemy => {
                 if (enemy.type === 'dinosaur') {
@@ -372,6 +402,8 @@
                     drawBird(enemy.x * CELL_SIZE, enemy.y * CELL_SIZE);
                 } else if (enemy.type === 'robot') {
                     drawRobot(enemy.x * CELL_SIZE, enemy.y * CELL_SIZE);
+                } else if (enemy.type === 'dragon') {
+                    drawDragon(enemy.x * CELL_SIZE, enemy.y * CELL_SIZE);
                 }
             });
         }
@@ -594,6 +626,49 @@
             ctx.fillRect(x + 24, y + 5, 6, 3);
         }
 
+        // ドラゴンをかく（ファミコンふう）
+        function drawDragon(x, y) {
+            const size = CELL_SIZE - 10;
+            
+            // からだ（あかいうろこ）
+            ctx.fillStyle = '#DC143C';
+            ctx.fillRect(x + 15, y + 20, size - 20, size - 30);
+            
+            // あたま（おおきめ、あか）
+            ctx.fillStyle = '#B22222';
+            ctx.fillRect(x + 10, y + 8, size - 10, 28);
+            
+            // つの（きいろ）
+            ctx.fillStyle = '#FFD700';
+            ctx.fillRect(x + 15, y + 5, 4, 8);
+            ctx.fillRect(x + 25, y + 5, 4, 8);
+            ctx.fillRect(x + 35, y + 5, 4, 8);
+            
+            // め（あか、こわい）
+            ctx.fillStyle = '#FF0000';
+            ctx.fillRect(x + 18, y + 15, 5, 5);
+            ctx.fillRect(x + 27, y + 15, 5, 5);
+            
+            // くち（くろ、おおきい）
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(x + 12, y + 25, 12, 6);
+            
+            // つばさ（ちゃいろ）
+            ctx.fillStyle = '#8B4513';
+            ctx.fillRect(x + 5, y + 25, 12, 15);
+            ctx.fillRect(x + 40, y + 25, 12, 15);
+            
+            // あし（つよそう、あか）
+            ctx.fillStyle = '#DC143C';
+            ctx.fillRect(x + 18, y + size - 8, 8, 8);
+            ctx.fillRect(x + 28, y + size - 8, 8, 8);
+            
+            // しっぽ（ながい、あか）
+            ctx.fillStyle = '#DC143C';
+            ctx.fillRect(x + size - 5, y + 22, 10, 6);
+            ctx.fillRect(x + size + 3, y + 24, 6, 4);
+        }
+
         // いどうできるかチェック
         function canMove(x, y) {
             return x >= 0 && x < GRID_SIZE && y >= 0 && y < GRID_SIZE && map[y][x] !== 1 && map[y][x] !== 2;
@@ -718,11 +793,50 @@
             }, 500);
         }
 
+        // ドラゴンがほのおをはく
+        function dragonBreatheFire(dragon) {
+            const currentTime = Date.now();
+            // 3-5びょうにいちど、ランダムでほのおをはく
+            if (currentTime - dragon.lastFireTime > Math.random() * 2000 + 3000) {
+                const directions = [{x:1,y:0}, {x:-1,y:0}, {x:0,y:1}, {x:0,y:-1}];
+                const fireDir = directions[Math.floor(Math.random() * directions.length)];
+                
+                // ほのおをはく（3マスさき）
+                for (let i = 1; i <= 3; i++) {
+                    const fireX = dragon.x + fireDir.x * i;
+                    const fireY = dragon.y + fireDir.y * i;
+                    
+                    if (fireX >= 0 && fireX < GRID_SIZE && fireY >= 0 && fireY < GRID_SIZE && map[fireY][fireX] !== 1) {
+                        dragonFires.push({
+                            x: fireX,
+                            y: fireY,
+                            timer: 2000 // 2びょうかんほのおがのこる
+                        });
+                        
+                        // ブロックはやく
+                        if (map[fireY][fireX] === 2) {
+                            map[fireY][fireX] = 0;
+                            break; // ブロックでとまる
+                        }
+                    } else {
+                        break; // かべでとまる
+                    }
+                }
+                
+                dragon.lastFireTime = currentTime;
+            }
+        }
+
         // てきのいどう
         function moveEnemies() {
             if (!gameRunning) return;
             
             enemies.forEach(enemy => {
+                // ドラゴンのとくべつなこうどう
+                if (enemy.type === 'dragon') {
+                    dragonBreatheFire(enemy);
+                }
+                
                 const directions = [{x:1,y:0}, {x:-1,y:0}, {x:0,y:1}, {x:0,y:-1}];
                 const randomDir = directions[Math.floor(Math.random() * directions.length)];
                 const newX = enemy.x + randomDir.x;
@@ -761,6 +875,14 @@
                 }
             }
             
+            // ドラゴンのほのおタイマー
+            for (let i = dragonFires.length - 1; i >= 0; i--) {
+                dragonFires[i].timer -= 50;
+                if (dragonFires[i].timer <= 0) {
+                    dragonFires.splice(i, 1);
+                }
+            }
+            
             // プレイヤーとてきのしょうとつチェック
             enemies.forEach(enemy => {
                 if (enemy.x === player.x && enemy.y === player.y) {
@@ -769,6 +891,18 @@
                         bgmAudio.pause();
                     }
                     alert('まけ！てきにつかまりました');
+                    gameRunning = false;
+                }
+            });
+            
+            // プレイヤーとドラゴンのほのおのしょうとつチェック
+            dragonFires.forEach(fire => {
+                if (fire.x === player.x && fire.y === player.y) {
+                    // BGMをていし
+                    if (bgmAudio) {
+                        bgmAudio.pause();
+                    }
+                    alert('まけ！ドラゴンのほのおにやかれました');
                     gameRunning = false;
                 }
             });
