@@ -64,7 +64,9 @@
         let currentStage = 1; // げんざいのステージ
         let player = {x: 1, y: 1, maxBombs: 1, bombPower: 1}; // プレイヤーのじょうほう
         let enemies = []; // てきのリスト
+        let boss = null; // ボスてき
         let dragonFires = []; // ドラゴンのほのおのリスト
+        let bossAttacks = []; // ボスこうげきのリスト
         let bombs = []; // ばくだんのリスト
         let explosions = []; // ばくはつのじょうほう
         let map = []; // マップのじょうほう
@@ -76,9 +78,11 @@
 
         // ステージじょうほう
         const stages = {
-            1: {name: 'そうげん', bgColor: '#90EE90', enemies: 1}, // ドラゴンなし
-            2: {name: 'やま', bgColor: '#8B7355', enemies: 3}, // ドラゴン1ひき＋ふつうのてき2ひき
-            3: {name: 'そら', bgColor: '#87CEEB', enemies: 5} // ドラゴン2ひき＋ふつうのてき3ひき
+            1: {name: 'そうげん', bgColor: '#90EE90', enemies: 2, boss: 'dinosaur_king'}, 
+            2: {name: 'やま', bgColor: '#8B7355', enemies: 3, boss: 'rock_golem'}, 
+            3: {name: 'そら', bgColor: '#87CEEB', enemies: 4, boss: 'sky_lord'}, 
+            4: {name: 'かざん', bgColor: '#FF6347', enemies: 5, boss: 'fire_demon'}, 
+            5: {name: 'あんこく', bgColor: '#2F2F2F', enemies: 6, boss: 'shadow_king'} 
         };
 
         // ステージイントロをひょうじ
@@ -158,11 +162,15 @@
             // てきをつくる
             createEnemies(stageInfo.enemies);
             
+            // ボスてきをつくる（全ての通常敵を倒した後に出現）
+            boss = null;
+            
             // その他のリセット
             bombs = [];
             explosions = [];
             items = [];
             dragonFires = [];
+            bossAttacks = [];
             gameRunning = true;
         }
 
@@ -192,8 +200,7 @@
             
             // ドラゴンのかず（ステージべつ）
             let dragonCount = 0;
-            if (currentStage === 2) dragonCount = 1; // 2面：ドラゴン1ひき
-            if (currentStage === 3) dragonCount = 2; // 3面：ドラゴン2ひき
+            if (currentStage >= 2) dragonCount = Math.floor(currentStage / 2); // 2面から徐々に増加
             
             // ふつうのてき
             const normalEnemyCount = count - dragonCount;
@@ -212,6 +219,7 @@
                     speed = 400; // ドラゴンはちゅうくらいのはやさ
                 } else {
                     type = enemyTypes[Math.min(currentStage - 1, enemyTypes.length - 1)];
+                    if (currentStage >= 4) type = enemyTypes[Math.floor(Math.random() * enemyTypes.length)]; // 4面からランダム
                     speed = type === 'bird' ? 300 : 500;
                 }
                 
@@ -227,6 +235,25 @@
             }
         }
 
+        // ボスてきをつくる
+        function createBoss(bossType) {
+            let x, y;
+            do {
+                x = Math.floor(Math.random() * (GRID_SIZE - 4)) + 2; // ボスは大きいので余裕をもって
+                y = Math.floor(Math.random() * (GRID_SIZE - 4)) + 2;
+            } while (map[y][x] !== 0 || (x <= 3 && y <= 3)); // プレイヤーから離れた位置
+
+            boss = {
+                x: x,
+                y: y,
+                type: bossType,
+                hp: currentStage * 3, // HPはステージに応じて増加
+                maxHp: currentStage * 3,
+                lastAttackTime: 0,
+                attackPattern: 0
+            };
+        }
+
         // ステージイントロがめんをかく
         function drawStageIntro(stage) {
             if (stage === 1) {
@@ -235,6 +262,10 @@
                 drawMountainIntro();
             } else if (stage === 3) {
                 drawSkyIntro();
+            } else if (stage === 4) {
+                drawVolcanoIntro();
+            } else if (stage === 5) {
+                drawDarknessIntro();
             }
         }
 
@@ -345,6 +376,73 @@
             ctx.fillText('そらのさいしゅうせん', 180, 150);
         }
 
+        // かざんイントロ（3Dファミコンふう）
+        function drawVolcanoIntro() {
+            // はいけい（かざんとマグマ）
+            ctx.fillStyle = '#FF4500'; // マグマいろ
+            ctx.fillRect(0, 0, 800, 800);
+            
+            // かざん（くろいやま）
+            ctx.fillStyle = '#2F2F2F';
+            ctx.beginPath();
+            ctx.moveTo(400, 150);
+            ctx.lineTo(200, 600);
+            ctx.lineTo(600, 600);
+            ctx.fill();
+            
+            // マグマのながれ
+            ctx.fillStyle = '#FF6600';
+            for (let i = 0; i < 5; i++) {
+                const x = 300 + i * 50;
+                const y = 500 + i * 30;
+                ctx.fillRect(x, y, 40, 60);
+            }
+            
+            // ファイアデーモンのおおきなえ
+            ctx.save();
+            ctx.scale(4, 4);
+            drawFireDemon(75, 60);
+            ctx.restore();
+            
+            // テキスト
+            ctx.fillStyle = '#FFFFFF';
+            ctx.font = 'bold 48px Arial';
+            ctx.fillText('ステージ 4', 250, 100);
+            ctx.font = 'bold 36px Arial';
+            ctx.fillText('かざんのちょうせん', 200, 150);
+        }
+
+        // あんこくイントロ（3Dファミコンふう）
+        function drawDarknessIntro() {
+            // はいけい（やみ）
+            const gradient = ctx.createLinearGradient(0, 0, 0, 800);
+            gradient.addColorStop(0, '#2F2F2F');
+            gradient.addColorStop(1, '#000000');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, 800, 800);
+            
+            // ほしのひかり
+            for (let i = 0; i < 15; i++) {
+                ctx.fillStyle = '#FFFFFF';
+                const x = Math.random() * 800;
+                const y = Math.random() * 400;
+                ctx.fillRect(x, y, 3, 3);
+            }
+            
+            // シャドウキングのおおきなえ
+            ctx.save();
+            ctx.scale(4, 4);
+            drawShadowKing(75, 80);
+            ctx.restore();
+            
+            // テキスト
+            ctx.fillStyle = '#FFFFFF';
+            ctx.font = 'bold 48px Arial';
+            ctx.fillText('ステージ 5', 250, 100);
+            ctx.font = 'bold 36px Arial';
+            ctx.fillText('あんこくのおうこく', 180, 150);
+        }
+
         // がめんをかく
         function draw() {
             if (showingIntro) {
@@ -406,6 +504,24 @@
                     drawDragon(enemy.x * CELL_SIZE, enemy.y * CELL_SIZE);
                 }
             });
+
+            // ボステキをかく
+            if (boss) {
+                if (boss.type === 'dinosaur_king') {
+                    drawDinosaurKing(boss.x * CELL_SIZE, boss.y * CELL_SIZE);
+                } else if (boss.type === 'rock_golem') {
+                    drawRockGolem(boss.x * CELL_SIZE, boss.y * CELL_SIZE);
+                } else if (boss.type === 'sky_lord') {
+                    drawSkyLord(boss.x * CELL_SIZE, boss.y * CELL_SIZE);
+                } else if (boss.type === 'fire_demon') {
+                    drawFireDemon(boss.x * CELL_SIZE, boss.y * CELL_SIZE);
+                } else if (boss.type === 'shadow_king') {
+                    drawShadowKing(boss.x * CELL_SIZE, boss.y * CELL_SIZE);
+                }
+                
+                // ボスのHPバー
+                drawBossHealthBar();
+            }
         }
 
         // たびびとをかく（ファミコンふう）
@@ -669,6 +785,139 @@
             ctx.fillRect(x + size + 3, y + 24, 6, 4);
         }
 
+        // ボスのHPバーをかく
+        function drawBossHealthBar() {
+            const barWidth = 400;
+            const barHeight = 20;
+            const x = (800 - barWidth) / 2;
+            const y = 20;
+            
+            // HPバーのわく
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(x - 2, y - 2, barWidth + 4, barHeight + 4);
+            
+            // HPバーのはいけい
+            ctx.fillStyle = '#FF0000';
+            ctx.fillRect(x, y, barWidth, barHeight);
+            
+            // げんざいのHP
+            const currentWidth = (boss.hp / boss.maxHp) * barWidth;
+            ctx.fillStyle = '#00FF00';
+            ctx.fillRect(x, y, currentWidth, barHeight);
+            
+            // ボスなまえ
+            ctx.fillStyle = '#000000';
+            ctx.font = 'bold 16px Arial';
+            ctx.fillText(`ボス: ${boss.type}`, x, y - 8);
+        }
+
+        // きょうりゅうおうをかく（ボス）
+        function drawDinosaurKing(x, y) {
+            const size = CELL_SIZE * 2; // ボスは2ばいおおきい
+            
+            // からだ（きんいろ）
+            ctx.fillStyle = '#FFD700';
+            ctx.fillRect(x + 10, y + 30, size - 20, size - 40);
+            
+            // あたま（おうかん付き）
+            ctx.fillStyle = '#FFA500';
+            ctx.fillRect(x + 5, y + 10, size - 5, 35);
+            
+            // おうかん
+            ctx.fillStyle = '#FFD700';
+            ctx.fillRect(x + 10, y + 5, size - 15, 15);
+            
+            // め（あか、おおきい）
+            ctx.fillStyle = '#FF0000';
+            ctx.fillRect(x + 15, y + 20, 8, 8);
+            ctx.fillRect(x + 35, y + 20, 8, 8);
+        }
+
+        // いわゴーレムをかく（ボス）
+        function drawRockGolem(x, y) {
+            const size = CELL_SIZE * 2;
+            
+            // からだ（はいいろ）
+            ctx.fillStyle = '#696969';
+            ctx.fillRect(x + 15, y + 25, size - 25, size - 35);
+            
+            // あたま（おおきい）
+            ctx.fillStyle = '#808080';
+            ctx.fillRect(x + 10, y + 5, size - 10, 30);
+            
+            // め（あお、ひかる）
+            ctx.fillStyle = '#0000FF';
+            ctx.fillRect(x + 18, y + 15, 6, 6);
+            ctx.fillRect(x + 30, y + 15, 6, 6);
+        }
+
+        // そらのしはいしゃをかく（ボス）
+        function drawSkyLord(x, y) {
+            const size = CELL_SIZE * 2;
+            
+            // からだ（しろ）
+            ctx.fillStyle = '#F0F8FF';
+            ctx.fillRect(x + 20, y + 30, size - 35, size - 45);
+            
+            // つばさ（おおきい）
+            ctx.fillStyle = '#87CEEB';
+            ctx.fillRect(x, y + 25, 20, 25);
+            ctx.fillRect(x + size - 15, y + 25, 20, 25);
+            
+            // あたま（てんしのわ）
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillRect(x + 15, y + 10, size - 25, 25);
+            
+            // てんしのわ
+            ctx.fillStyle = '#FFD700';
+            ctx.fillRect(x + 18, y + 5, size - 31, 8);
+        }
+
+        // ファイアデーモンをかく（ボス）
+        function drawFireDemon(x, y) {
+            const size = CELL_SIZE * 2;
+            
+            // からだ（あかくろ）
+            ctx.fillStyle = '#8B0000';
+            ctx.fillRect(x + 15, y + 25, size - 25, size - 35);
+            
+            // あたま（つの付き）
+            ctx.fillStyle = '#DC143C';
+            ctx.fillRect(x + 10, y + 10, size - 15, 30);
+            
+            // つの（くろ）
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(x + 15, y + 5, 6, 12);
+            ctx.fillRect(x + 35, y + 5, 6, 12);
+            
+            // め（ほのお）
+            ctx.fillStyle = '#FF4500';
+            ctx.fillRect(x + 18, y + 18, 6, 6);
+            ctx.fillRect(x + 30, y + 18, 6, 6);
+        }
+
+        // シャドウキングをかく（ボス）
+        function drawShadowKing(x, y) {
+            const size = CELL_SIZE * 2;
+            
+            // からだ（くろ）
+            ctx.fillStyle = '#2F2F2F';
+            ctx.fillRect(x + 15, y + 25, size - 25, size - 35);
+            
+            // あたま（おうかん付き）
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(x + 10, y + 10, size - 15, 30);
+            
+            // やみのおうかん
+            ctx.fillStyle = '#4B0082';
+            ctx.fillRect(x + 12, y + 5, size - 19, 12);
+            
+            // め（むらさき、ひかる）
+            ctx.fillStyle = '#8A2BE2';
+            ctx.fillRect(x + 18, y + 18, 6, 6);
+            ctx.fillRect(x + 30, y + 18, 6, 6);
+        }
+
         // いどうできるかチェック
         function canMove(x, y) {
             return x >= 0 && x < GRID_SIZE && y >= 0 && y < GRID_SIZE && map[y][x] !== 1 && map[y][x] !== 2;
@@ -767,11 +1016,23 @@
                         break;
                     }
                 }
+
+                // ボスへのダメージ
+                if (boss && Math.abs(exp.x - boss.x) <= 1 && Math.abs(exp.y - boss.y) <= 1) {
+                    boss.hp -= 1; // ボスのHPを1へらす
+                }
             });
 
-            // すべてのてきがいなくなったらクリア
-            if (enemies.length === 0) {
-                if (currentStage < 3) {
+            // すべてのてきがいなくなったらボス出現
+            if (enemies.length === 0 && boss === null) {
+                const stageInfo = stages[currentStage];
+                createBoss(stageInfo.boss);
+                return; // ばくはつしょりをおわる
+            }
+
+            // ボスがたおされたらステージクリア
+            if (boss && boss.hp <= 0) {
+                if (currentStage < 5) {
                     setTimeout(() => {
                         showStageIntro(currentStage + 1);
                     }, 1000);
@@ -894,6 +1155,16 @@
                     gameRunning = false;
                 }
             });
+
+            // プレイヤーとボスのしょうとつチェック
+            if (boss && Math.abs(boss.x - player.x) <= 1 && Math.abs(boss.y - player.y) <= 1) {
+                // BGMをていし
+                if (bgmAudio) {
+                    bgmAudio.pause();
+                }
+                alert('まけ！ボスにつかまりました');
+                gameRunning = false;
+            }
             
             // プレイヤーとドラゴンのほのおのしょうとつチェック
             dragonFires.forEach(fire => {
