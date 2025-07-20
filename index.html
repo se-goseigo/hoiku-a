@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>かんたんボンバーマン</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background-color: #f0f0f0;
+            font-family: Arial, sans-serif;
+        }
+        canvas {
+            border: 3px solid #333;
+            background-color: #90EE90;
+        }
+        .controls {
+            position: absolute;
+            top: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <div class="controls">
+        <h1>たびびと vs きょうりゅう</h1>
+        <p>やじるしキー：いどう、スペース：ばくだん</p>
+    </div>
+    <canvas id="gameCanvas" width="800" height="800"></canvas>
+
+    <script>
+        // ゲームのせってい
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const GRID_SIZE = 11; // マップのおおきさ
+        const CELL_SIZE = 800 / GRID_SIZE; // 1マスのおおきさ
+
+        // ゲームのじょうたい
+        let gameRunning = true;
+        let player = {x: 1, y: 1, maxBombs: 1, bombPower: 1}; // プレイヤーのじょうほう
+        let enemy = {x: 9, y: 9, direction: 0}; // てき（きょうりゅう）のいち
+        let bombs = []; // ばくだんのリスト
+        let explosions = []; // ばくはつのじょうほう
+        let map = []; // マップのじょうほう
+        let items = []; // アイテムのリスト
+
+        // マップをつくる（0=ゆか、1=かべ、2=ブロック）
+        function createMap() {
+            map = [];
+            for (let y = 0; y < GRID_SIZE; y++) {
+                map[y] = [];
+                for (let x = 0; x < GRID_SIZE; x++) {
+                    if (x === 0 || y === 0 || x === GRID_SIZE-1 || y === GRID_SIZE-1) {
+                        map[y][x] = 1; // そとがわはかべ
+                    } else if ((x === 1 && y === 1) || (x === 9 && y === 9)) {
+                        map[y][x] = 0; // プレイヤーとてきのスタートちてんはゆか
+                    } else if (Math.random() < 0.3) {
+                        map[y][x] = 2; // 30%のかくりつでこわせるブロック
+                    } else {
+                        map[y][x] = 0; // ゆか
+                    }
+                }
+            }
+        }
+
+        // がめんをかく
+        function draw() {
+            ctx.clearRect(0, 0, 800, 800);
+            
+            // マップをかく
+            for (let y = 0; y < GRID_SIZE; y++) {
+                for (let x = 0; x < GRID_SIZE; x++) {
+                    if (map[y][x] === 1) {
+                        ctx.fillStyle = '#654321'; // かべ（ちゃいろ）
+                        ctx.fillRect(x * CELL_SIZE, y * CELL_SIZE, CELL_SIZE, CELL_SIZE);
+                    } else if (map[y][x] === 2) {
+                        ctx.fillStyle = '#8B4513'; // ブロック（うすちゃいろ）
+                        ctx.fillRect(x * CELL_SIZE, y * CELL_SIZE, CELL_SIZE, CELL_SIZE);
+                    }
+                }
+            }
+
+            // ばくはつをかく
+            explosions.forEach(exp => {
+                ctx.fillStyle = '#FF4500';
+                ctx.fillRect(exp.x * CELL_SIZE, exp.y * CELL_SIZE, CELL_SIZE, CELL_SIZE);
+            });
+
+            // アイテムをかく
+            items.forEach(item => {
+                drawItem(item.x * CELL_SIZE, item.y * CELL_SIZE, item.type);
+            });
+
+            // ばくだんをかく
+            bombs.forEach(bomb => {
+                drawBomb(bomb.x * CELL_SIZE, bomb.y * CELL_SIZE);
+            });
+
+            // たびびとをかく（ファミコンふう）
+            drawTraveler(player.x * CELL_SIZE, player.y * CELL_SIZE);
+
+            // きょうりゅうをかく（ファミコンふう）
+            drawDinosaur(enemy.x * CELL_SIZE, enemy.y * CELL_SIZE);
+        }
+
+        // たびびとをかく（ファミコンふう）
+        function drawTraveler(x, y) {
+            const size = CELL_SIZE - 10;
+            
+            // からだ（ちゃいろのふく）
+            ctx.fillStyle = '#8B4513';
+            ctx.fillRect(x + 20, y + 25, size - 30, size - 35);
+            
+            // あたま（はだいろ）
+            ctx.fillStyle = '#FFDBAC';
+            ctx.fillRect(x + 22, y + 10, size - 34, 20);
+            
+            // ぼうし（あか）
+            ctx.fillStyle = '#DC143C';
+            ctx.fillRect(x + 20, y + 8, size - 30, 12);
+            
+            // め（くろ）
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(x + 24, y + 16, 3, 3);
+            ctx.fillRect(x + 30, y + 16, 3, 3);
+            
+            // うで（はだいろ）
+            ctx.fillStyle = '#FFDBAC';
+            ctx.fillRect(x + 15, y + 28, 8, 15);
+            ctx.fillRect(x + 35, y + 28, 8, 15);
+            
+            // あし（くろいくつ）
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(x + 20, y + size - 8, 6, 8);
+            ctx.fillRect(x + 30, y + size - 8, 6, 8);
+            
+            // リュックサック（みどり）
+            ctx.fillStyle = '#228B22';
+            ctx.fillRect(x + size - 8, y + 20, 8, 15);
+        }
+
+        // ばくだんをかく（ファミコンふう）
+        function drawBomb(x, y) {
+            const size = CELL_SIZE - 20;
+            const centerX = x + CELL_SIZE / 2;
+            const centerY = y + CELL_SIZE / 2;
+            
+            // ばくだんのほんたい（くろ）
+            ctx.fillStyle = '#000000';
+            ctx.beginPath();
+            ctx.arc(centerX, centerY + 5, size / 2, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // ひゅうず（みどり）
+            ctx.fillStyle = '#00FF00';
+            ctx.fillRect(centerX - 2, y + 8, 4, 15);
+            
+            // ひゅうずのさき（あか）
+            ctx.fillStyle = '#FF0000';
+            ctx.fillRect(centerX - 3, y + 5, 6, 8);
+            
+            // きらきら（しろ）
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillRect(centerX - 8, centerY - 3, 3, 3);
+            ctx.fillRect(centerX + 5, centerY + 2, 2, 2);
+        }
+
+        // アイテムをかく（ファミコンふう）
+        function drawItem(x, y, type) {
+            const size = CELL_SIZE - 10;
+            const centerX = x + CELL_SIZE / 2;
+            const centerY = y + CELL_SIZE / 2;
+            
+            if (type === 'bomb') {
+                // ばくだんのかずがふえるアイテム（あお）
+                ctx.fillStyle = '#0080FF';
+                ctx.fillRect(x + 5, y + 5, size, size);
+                
+                // おおきなばくだんのマーク
+                ctx.fillStyle = '#000000';
+                ctx.beginPath();
+                ctx.arc(centerX, centerY + 5, 18, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // ひゅうず（みどり）
+                ctx.fillStyle = '#00FF00';
+                ctx.fillRect(centerX - 3, y + 8, 6, 18);
+                
+                // ひゅうずのさき（あか）
+                ctx.fillStyle = '#FF0000';
+                ctx.fillRect(centerX - 4, y + 5, 8, 8);
+                
+                // きらきら（しろ）
+                ctx.fillStyle = '#FFFFFF';
+                ctx.fillRect(centerX - 8, centerY, 4, 4);
+                ctx.fillRect(centerX + 4, centerY + 6, 3, 3);
+                
+            } else if (type === 'power') {
+                // ばくはつりょくがふえるアイテム（みどり）
+                ctx.fillStyle = '#228B22';
+                ctx.fillRect(x + 5, y + 5, size, size);
+                
+                // おおきなほのおのマーク
+                ctx.fillStyle = '#FF6600';
+                // ちゅうおうのほのお
+                ctx.fillRect(centerX - 6, centerY - 15, 12, 25);
+                // ひだりのほのお
+                ctx.fillRect(centerX - 18, centerY - 8, 12, 18);
+                // みぎのほのお
+                ctx.fillRect(centerX + 6, centerY - 8, 12, 18);
+                
+                // ほのおのさき（あか）
+                ctx.fillStyle = '#FF0000';
+                ctx.fillRect(centerX - 4, centerY - 18, 8, 6);
+                ctx.fillRect(centerX - 15, centerY - 12, 8, 6);
+                ctx.fillRect(centerX + 7, centerY - 12, 8, 6);
+                
+                // ほのおのうえ（きいろ）
+                ctx.fillStyle = '#FFFF00';
+                ctx.fillRect(centerX - 2, centerY - 16, 4, 4);
+                ctx.fillRect(centerX - 10, centerY - 10, 4, 4);
+                ctx.fillRect(centerX + 6, centerY - 10, 4, 4);
+            }
+        }
+
+        // きょうりゅうをかく（ファミコンふう）
+        function drawDinosaur(x, y) {
+            const size = CELL_SIZE - 10;
+            const centerX = x + CELL_SIZE / 2;
+            const centerY = y + CELL_SIZE / 2;
+            
+            // からだ（みどり）
+            ctx.fillStyle = '#228B22';
+            ctx.fillRect(x + 15, y + 20, size - 20, size - 30);
+            
+            // あたま（おおきめ）
+            ctx.fillStyle = '#32CD32';
+            ctx.fillRect(x + 10, y + 10, size - 10, 25);
+            
+            // め（くろ）
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(x + 12, y + 15, 4, 4);
+            ctx.fillRect(x + 20, y + 15, 4, 4);
+            
+            // くち（あか）
+            ctx.fillStyle = '#FF0000';
+            ctx.fillRect(x + 14, y + 22, 8, 3);
+            
+            // あし（みどり）
+            ctx.fillStyle = '#228B22';
+            ctx.fillRect(x + 18, y + size - 8, 6, 8);
+            ctx.fillRect(x + 28, y + size - 8, 6, 8);
+            
+            // しっぽ（ほそい）
+            ctx.fillStyle = '#228B22';
+            ctx.fillRect(x + size - 5, y + 25, 8, 4);
+        }
+
+        // いどうできるかチェック
+        function canMove(x, y) {
+            return x >= 0 && x < GRID_SIZE && y >= 0 && y < GRID_SIZE && map[y][x] !== 1 && map[y][x] !== 2;
+        }
+
+        // プレイヤーのいどう
+        function movePlayer(dx, dy) {
+            if (!gameRunning) return;
+            const newX = player.x + dx;
+            const newY = player.y + dy;
+            
+            // ばくだんがあるばしょはいどうできない
+            const bombBlocked = bombs.some(bomb => bomb.x === newX && bomb.y === newY);
+            
+            if (canMove(newX, newY) && !bombBlocked) {
+                player.x = newX;
+                player.y = newY;
+                
+                // アイテムをとる
+                const itemIndex = items.findIndex(item => item.x === newX && item.y === newY);
+                if (itemIndex !== -1) {
+                    const item = items[itemIndex];
+                    if (item.type === 'bomb') {
+                        player.maxBombs++; // ばくだんのかずがふえる
+                    } else if (item.type === 'power') {
+                        player.bombPower++; // ばくはつのちからがふえる
+                    }
+                    items.splice(itemIndex, 1); // アイテムをけす
+                }
+            }
+        }
+
+        // ばくだんをおく
+        function placeBomb() {
+            if (!gameRunning || bombs.length >= player.maxBombs) return; // ばくだんのげんかい
+            
+            // おなじばしょにばくだんがあるかチェック
+            const bombExists = bombs.some(bomb => bomb.x === player.x && bomb.y === player.y);
+            if (bombExists) return;
+            
+            bombs.push({x: player.x, y: player.y, timer: 3000}); // 3びょうごにばくはつ
+        }
+
+        // ばくはつしょり
+        function explode(bombIndex) {
+            const bomb = bombs[bombIndex];
+            if (!bomb) return;
+            
+            const newExplosions = [];
+            const directions = [{x:0,y:0}, {x:1,y:0}, {x:-1,y:0}, {x:0,y:1}, {x:0,y:-1}];
+            
+            // ちゅうしんてん
+            newExplosions.push({x: bomb.x, y: bomb.y});
+            
+            // じゅうじほうこうにひろがる
+            const fireDirections = [{x:1,y:0}, {x:-1,y:0}, {x:0,y:1}, {x:0,y:-1}];
+            fireDirections.forEach(dir => {
+                for (let i = 1; i <= player.bombPower; i++) {
+                    const expX = bomb.x + dir.x * i;
+                    const expY = bomb.y + dir.y * i;
+                    
+                    if (expX >= 0 && expX < GRID_SIZE && expY >= 0 && expY < GRID_SIZE) {
+                        if (map[expY][expX] === 1) break; // かべでとまる
+                        
+                        newExplosions.push({x: expX, y: expY});
+                        
+                        if (map[expY][expX] === 2) {
+                            map[expY][expX] = 0; // ブロックをこわす
+                            
+                            // ランダムでアイテムをだす（30%のかくりつ）
+                            if (Math.random() < 0.3) {
+                                const itemType = Math.random() < 0.5 ? 'bomb' : 'power';
+                                items.push({x: expX, y: expY, type: itemType});
+                            }
+                            break; // ブロックでとまる
+                        }
+                    } else {
+                        break; // ばんがいにでたらとまる
+                    }
+                }
+            });
+
+            explosions = explosions.concat(newExplosions);
+
+            // プレイヤーかてきがばくはつにまきこまれたかチェック
+            newExplosions.forEach(exp => {
+                if (exp.x === player.x && exp.y === player.y) {
+                    alert('まけ！ばくはつにまきこまれました');
+                    gameRunning = false;
+                }
+                if (exp.x === enemy.x && exp.y === enemy.y) {
+                    alert('かち！きょうりゅうをたおしました！');
+                    gameRunning = false;
+                }
+            });
+
+            bombs.splice(bombIndex, 1); // ばくだんをけす
+            
+            // ばくはつは0.5びょうでけす
+            setTimeout(() => {
+                newExplosions.forEach(exp => {
+                    const index = explosions.findIndex(e => e.x === exp.x && e.y === exp.y);
+                    if (index !== -1) explosions.splice(index, 1);
+                });
+            }, 500);
+        }
+
+        // てきのいどう
+        function moveEnemy() {
+            if (!gameRunning) return;
+            const directions = [{x:1,y:0}, {x:-1,y:0}, {x:0,y:1}, {x:0,y:-1}];
+            const randomDir = directions[Math.floor(Math.random() * directions.length)];
+            const newX = enemy.x + randomDir.x;
+            const newY = enemy.y + randomDir.y;
+            
+            // ばくだんがあるばしょはいどうできない
+            const bombBlocked = bombs.some(bomb => bomb.x === newX && bomb.y === newY);
+            
+            if (canMove(newX, newY) && !bombBlocked) {
+                enemy.x = newX;
+                enemy.y = newY;
+            }
+        }
+
+        // キーボードのイベント
+        document.addEventListener('keydown', (e) => {
+            switch(e.key) {
+                case 'ArrowUp': movePlayer(0, -1); break;
+                case 'ArrowDown': movePlayer(0, 1); break;
+                case 'ArrowLeft': movePlayer(-1, 0); break;
+                case 'ArrowRight': movePlayer(1, 0); break;
+                case ' ': placeBomb(); break;
+            }
+        });
+
+        // ゲームループ
+        function gameLoop() {
+            // ばくだんのタイマー
+            for (let i = bombs.length - 1; i >= 0; i--) {
+                bombs[i].timer -= 50;
+                if (bombs[i].timer <= 0) {
+                    explode(i);
+                }
+            }
+            
+            draw();
+        }
+
+        // ゲームかいし
+        createMap();
+        setInterval(gameLoop, 50); // 50msごとにがめんこうしん
+        setInterval(moveEnemy, 500); // 500msごとにてきいどう
+    </script>
+</body>
+</html>
