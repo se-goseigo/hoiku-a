@@ -19,6 +19,15 @@
             border: 3px solid #333;
             background-color: #90EE90;
         }
+        
+        .stage-info {
+            position: absolute;
+            top: 50px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #333;
+            font-weight: bold;
+        }
         .controls {
             position: absolute;
             top: 10px;
@@ -33,6 +42,13 @@
         <h1>たびびと vs きょうりゅう</h1>
         <p>やじるしキー：いどう、スペース：ばくだん</p>
     </div>
+    <div class="stage-info">
+        <p id="stageDisplay">ステージ 1: そうげん</p>
+    </div>
+    <div id="startButton" style="position: absolute; top: 300px; left: 50%; transform: translateX(-50%); 
+         background: #4CAF50; color: white; padding: 20px 40px; font-size: 24px; border: none; cursor: pointer; border-radius: 10px;">
+        クリックしてゲームをはじめる
+    </div>
     <canvas id="gameCanvas" width="800" height="800"></canvas>
 
     <script>
@@ -44,12 +60,109 @@
 
         // ゲームのじょうたい
         let gameRunning = true;
+        let showingIntro = false; // イントロがめんひょうじちゅう
+        let currentStage = 1; // げんざいのステージ
         let player = {x: 1, y: 1, maxBombs: 1, bombPower: 1}; // プレイヤーのじょうほう
-        let enemy = {x: 9, y: 9, direction: 0}; // てき（きょうりゅう）のいち
+        let enemies = []; // てきのリスト
         let bombs = []; // ばくだんのリスト
         let explosions = []; // ばくはつのじょうほう
         let map = []; // マップのじょうほう
         let items = []; // アイテムのリスト
+
+        // おんがくファイル
+        let bgmAudio = null;
+        let gameStarted = false;
+
+        // ステージじょうほう
+        const stages = {
+            1: {name: 'そうげん', bgColor: '#90EE90', enemies: 1},
+            2: {name: 'やま', bgColor: '#8B7355', enemies: 2}, 
+            3: {name: 'そら', bgColor: '#87CEEB', enemies: 3}
+        };
+
+        // ステージイントロをひょうじ
+        function showStageIntro(stage) {
+            showingIntro = true;
+            gameRunning = false;
+            
+            // イントロがめんをかく
+            ctx.clearRect(0, 0, 800, 800);
+            drawStageIntro(stage);
+            
+            // 5びょうごにゲームかいし
+            setTimeout(() => {
+                showingIntro = false;
+                startStage(stage);
+            }, 5000);
+        }
+
+        // BGMをさいせい
+        function playBGM(stage) {
+            if (!gameStarted) return; // ゲームがはじまっていないときはさいせいしない
+            
+            // ぜんかいのBGMをていし
+            if (bgmAudio) {
+                bgmAudio.pause();
+                bgmAudio.currentTime = 0;
+            }
+            
+            // ステージにあわせてBGMをよみこみ
+            let bgmFile = '';
+            if (stage === 1) {
+                bgmFile = 'stage1.mp3';
+            } else if (stage === 2) {
+                bgmFile = 'stage2.mp3';
+            } else if (stage === 3) {
+                bgmFile = 'stage3.mp3';
+            }
+            
+            if (bgmFile) {
+                bgmAudio = new Audio(bgmFile);
+                bgmAudio.loop = true; // ループさいせい
+                bgmAudio.volume = 0.3; // おんりょうちょうせい
+                bgmAudio.play().catch(e => {
+                    console.log(`ステージ${stage}のBGMのさいせいにしっぱいしました:`, e);
+                });
+            }
+        }
+
+        // ゲームをかいし
+        function startGame() {
+            gameStarted = true;
+            document.getElementById('startButton').style.display = 'none';
+            showStageIntro(1);
+        }
+
+        // ステージをはじめる
+        function startStage(stage) {
+            currentStage = stage;
+            const stageInfo = stages[stage];
+            
+            // ステージひょうじをこうしん
+            document.getElementById('stageDisplay').textContent = `ステージ ${stage}: ${stageInfo.name}`;
+            
+            // はいけいいろをかえる
+            canvas.style.backgroundColor = stageInfo.bgColor;
+            
+            // BGMをさいせい
+            playBGM(stage);
+            
+            // マップをつくる
+            createMap();
+            
+            // プレイヤーのいちをリセット
+            player.x = 1;
+            player.y = 1;
+            
+            // てきをつくる
+            createEnemies(stageInfo.enemies);
+            
+            // その他のリセット
+            bombs = [];
+            explosions = [];
+            items = [];
+            gameRunning = true;
+        }
 
         // マップをつくる（0=ゆか、1=かべ、2=ブロック）
         function createMap() {
@@ -59,8 +172,8 @@
                 for (let x = 0; x < GRID_SIZE; x++) {
                     if (x === 0 || y === 0 || x === GRID_SIZE-1 || y === GRID_SIZE-1) {
                         map[y][x] = 1; // そとがわはかべ
-                    } else if ((x === 1 && y === 1) || (x === 9 && y === 9)) {
-                        map[y][x] = 0; // プレイヤーとてきのスタートちてんはゆか
+                    } else if (x === 1 && y === 1) {
+                        map[y][x] = 0; // プレイヤーのスタートちてんはゆか
                     } else if (Math.random() < 0.3) {
                         map[y][x] = 2; // 30%のかくりつでこわせるブロック
                     } else {
@@ -70,8 +183,153 @@
             }
         }
 
+        // てきをつくる
+        function createEnemies(count) {
+            enemies = [];
+            const enemyTypes = ['dinosaur', 'bird', 'robot'];
+            
+            for (let i = 0; i < count; i++) {
+                let x, y;
+                do {
+                    x = Math.floor(Math.random() * (GRID_SIZE - 2)) + 1;
+                    y = Math.floor(Math.random() * (GRID_SIZE - 2)) + 1;
+                } while (map[y][x] !== 0 || (x === 1 && y === 1)); // プレイヤーとかさならないように
+                
+                const type = enemyTypes[Math.min(currentStage - 1, enemyTypes.length - 1)];
+                enemies.push({
+                    x: x,
+                    y: y,
+                    type: type,
+                    direction: 0,
+                    speed: type === 'bird' ? 300 : 500 // とりははやい
+                });
+            }
+        }
+
+        // ステージイントロがめんをかく
+        function drawStageIntro(stage) {
+            if (stage === 1) {
+                drawGrasslandIntro();
+            } else if (stage === 2) {
+                drawMountainIntro();
+            } else if (stage === 3) {
+                drawSkyIntro();
+            }
+        }
+
+        // そうげんイントロ（3Dファミコンふう）
+        function drawGrasslandIntro() {
+            // はいけい（そうげん）
+            ctx.fillStyle = '#87CEEB'; // そら
+            ctx.fillRect(0, 0, 800, 400);
+            
+            ctx.fillStyle = '#90EE90'; // くさ
+            ctx.fillRect(0, 400, 800, 400);
+            
+            // しちかくけいのくさはら（3Dふう）
+            for (let i = 0; i < 20; i++) {
+                ctx.fillStyle = i % 2 === 0 ? '#228B22' : '#32CD32';
+                const x = (i * 40) % 800;
+                const y = 450 + Math.sin(i) * 20;
+                ctx.fillRect(x, y, 35, 60);
+                ctx.fillRect(x + 5, y - 10, 25, 40); // 3Dこうか
+            }
+            
+            // きょうりゅうのおおきなえ
+            ctx.save(); // げんざいのじょうたいをほぞん
+            ctx.scale(3, 3);
+            drawDinosaur(100, 80);
+            ctx.restore(); // もとにもどす
+            
+            // テキスト
+            ctx.fillStyle = '#000000';
+            ctx.font = 'bold 48px Arial';
+            ctx.fillText('ステージ 1', 250, 100);
+            ctx.font = 'bold 36px Arial';
+            ctx.fillText('そうげんのぼうけん', 200, 150);
+        }
+
+        // やまイントロ（3Dファミコンふう）
+        function drawMountainIntro() {
+            // はいけい（やまとそら）
+            ctx.fillStyle = '#87CEEB'; // そら
+            ctx.fillRect(0, 0, 800, 300);
+            
+            // やま（3Dふう）
+            ctx.fillStyle = '#8B7355';
+            ctx.beginPath();
+            ctx.moveTo(0, 500);
+            ctx.lineTo(200, 200);
+            ctx.lineTo(400, 300);
+            ctx.lineTo(600, 150);
+            ctx.lineTo(800, 250);
+            ctx.lineTo(800, 800);
+            ctx.lineTo(0, 800);
+            ctx.fill();
+            
+            // やまのかげ（3Dこうか）
+            ctx.fillStyle = '#654321';
+            ctx.beginPath();
+            ctx.moveTo(200, 200);
+            ctx.lineTo(250, 220);
+            ctx.lineTo(450, 320);
+            ctx.lineTo(400, 300);
+            ctx.fill();
+            
+            // とりのおおきなえ
+            ctx.save(); // げんざいのじょうたいをほぞん
+            ctx.scale(3, 3);
+            drawBird(100, 50);
+            ctx.restore(); // もとにもどす
+            
+            // テキスト
+            ctx.fillStyle = '#FFFFFF';
+            ctx.font = 'bold 48px Arial';
+            ctx.fillText('ステージ 2', 250, 100);
+            ctx.font = 'bold 36px Arial';
+            ctx.fillText('やまのちょうせん', 220, 150);
+        }
+
+        // そらイントロ（3Dファミコンふう）
+        function drawSkyIntro() {
+            // はいけい（そら）
+            const gradient = ctx.createLinearGradient(0, 0, 0, 800);
+            gradient.addColorStop(0, '#87CEEB');
+            gradient.addColorStop(1, '#4169E1');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, 800, 800);
+            
+            // くも（3Dふう）
+            for (let i = 0; i < 8; i++) {
+                ctx.fillStyle = '#FFFFFF';
+                const x = (i * 120) % 800;
+                const y = 100 + (i % 3) * 80;
+                // くもの3Dこうか
+                ctx.fillRect(x, y, 80, 40);
+                ctx.fillRect(x + 10, y - 10, 60, 30);
+                ctx.fillRect(x + 20, y - 15, 40, 20);
+            }
+            
+            // ロボットのおおきなえ
+            ctx.save(); // げんざいのじょうたいをほぞん
+            ctx.scale(3, 3);
+            drawRobot(100, 80);
+            ctx.restore(); // もとにもどす
+            
+            // テキスト
+            ctx.fillStyle = '#FFFFFF';
+            ctx.font = 'bold 48px Arial';
+            ctx.fillText('ステージ 3', 250, 100);
+            ctx.font = 'bold 36px Arial';
+            ctx.fillText('そらのさいしゅうせん', 180, 150);
+        }
+
         // がめんをかく
         function draw() {
+            if (showingIntro) {
+                return; // イントロちゅうはゲームがめんをかかない
+            }
+            
             ctx.clearRect(0, 0, 800, 800);
             
             // マップをかく
@@ -106,8 +364,16 @@
             // たびびとをかく（ファミコンふう）
             drawTraveler(player.x * CELL_SIZE, player.y * CELL_SIZE);
 
-            // きょうりゅうをかく（ファミコンふう）
-            drawDinosaur(enemy.x * CELL_SIZE, enemy.y * CELL_SIZE);
+            // てきをかく（ファミコンふう）
+            enemies.forEach(enemy => {
+                if (enemy.type === 'dinosaur') {
+                    drawDinosaur(enemy.x * CELL_SIZE, enemy.y * CELL_SIZE);
+                } else if (enemy.type === 'bird') {
+                    drawBird(enemy.x * CELL_SIZE, enemy.y * CELL_SIZE);
+                } else if (enemy.type === 'robot') {
+                    drawRobot(enemy.x * CELL_SIZE, enemy.y * CELL_SIZE);
+                }
+            });
         }
 
         // たびびとをかく（ファミコンふう）
@@ -263,6 +529,71 @@
             ctx.fillRect(x + size - 5, y + 25, 8, 4);
         }
 
+        // とりをかく（ファミコンふう）
+        function drawBird(x, y) {
+            const size = CELL_SIZE - 10;
+            
+            // からだ（きいろ）
+            ctx.fillStyle = '#FFD700';
+            ctx.fillRect(x + 20, y + 25, size - 30, size - 40);
+            
+            // あたま（きいろ）
+            ctx.fillStyle = '#FFA500';
+            ctx.fillRect(x + 15, y + 15, size - 20, 20);
+            
+            // くちばし（オレンジ）
+            ctx.fillStyle = '#FF8C00';
+            ctx.fillRect(x + 10, y + 20, 8, 6);
+            
+            // め（くろ）
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(x + 18, y + 18, 3, 3);
+            ctx.fillRect(x + 25, y + 18, 3, 3);
+            
+            // つばさ（きいろ）
+            ctx.fillStyle = '#FFD700';
+            ctx.fillRect(x + 10, y + 30, 15, 10);
+            ctx.fillRect(x + 35, y + 30, 15, 10);
+            
+            // あし（オレンジ）
+            ctx.fillStyle = '#FF8C00';
+            ctx.fillRect(x + 22, y + size - 5, 3, 5);
+            ctx.fillRect(x + 28, y + size - 5, 3, 5);
+        }
+
+        // ロボットをかく（ファミコンふう）
+        function drawRobot(x, y) {
+            const size = CELL_SIZE - 10;
+            
+            // からだ（ぎん）
+            ctx.fillStyle = '#C0C0C0';
+            ctx.fillRect(x + 18, y + 25, size - 26, size - 35);
+            
+            // あたま（ぎん）
+            ctx.fillStyle = '#A9A9A9';
+            ctx.fillRect(x + 20, y + 10, size - 30, 20);
+            
+            // め（あか）
+            ctx.fillStyle = '#FF0000';
+            ctx.fillRect(x + 23, y + 16, 4, 4);
+            ctx.fillRect(x + 30, y + 16, 4, 4);
+            
+            // うで（ぎん）
+            ctx.fillStyle = '#C0C0C0';
+            ctx.fillRect(x + 12, y + 28, 8, 15);
+            ctx.fillRect(x + 38, y + 28, 8, 15);
+            
+            // あし（ぎん）
+            ctx.fillStyle = '#A9A9A9';
+            ctx.fillRect(x + 20, y + size - 8, 6, 8);
+            ctx.fillRect(x + 28, y + size - 8, 6, 8);
+            
+            // アンテナ（あか）
+            ctx.fillStyle = '#FF0000';
+            ctx.fillRect(x + 26, y + 5, 2, 8);
+            ctx.fillRect(x + 24, y + 5, 6, 3);
+        }
+
         // いどうできるかチェック
         function canMove(x, y) {
             return x >= 0 && x < GRID_SIZE && y >= 0 && y < GRID_SIZE && map[y][x] !== 1 && map[y][x] !== 2;
@@ -353,11 +684,28 @@
                     alert('まけ！ばくはつにまきこまれました');
                     gameRunning = false;
                 }
-                if (exp.x === enemy.x && exp.y === enemy.y) {
-                    alert('かち！きょうりゅうをたおしました！');
-                    gameRunning = false;
+                
+                // てきをチェック
+                for (let i = enemies.length - 1; i >= 0; i--) {
+                    if (exp.x === enemies[i].x && exp.y === enemies[i].y) {
+                        enemies.splice(i, 1); // てきをけす
+                        break;
+                    }
                 }
             });
+
+            // すべてのてきがいなくなったらクリア
+            if (enemies.length === 0) {
+                if (currentStage < 3) {
+                    setTimeout(() => {
+                        showStageIntro(currentStage + 1);
+                    }, 1000);
+                } else {
+                    alert('おめでとう！すべてのステージクリア！');
+                    gameRunning = false;
+                }
+                return; // ばくはつしょりをおわる
+            }
 
             bombs.splice(bombIndex, 1); // ばくだんをけす
             
@@ -371,20 +719,23 @@
         }
 
         // てきのいどう
-        function moveEnemy() {
+        function moveEnemies() {
             if (!gameRunning) return;
-            const directions = [{x:1,y:0}, {x:-1,y:0}, {x:0,y:1}, {x:0,y:-1}];
-            const randomDir = directions[Math.floor(Math.random() * directions.length)];
-            const newX = enemy.x + randomDir.x;
-            const newY = enemy.y + randomDir.y;
             
-            // ばくだんがあるばしょはいどうできない
-            const bombBlocked = bombs.some(bomb => bomb.x === newX && bomb.y === newY);
-            
-            if (canMove(newX, newY) && !bombBlocked) {
-                enemy.x = newX;
-                enemy.y = newY;
-            }
+            enemies.forEach(enemy => {
+                const directions = [{x:1,y:0}, {x:-1,y:0}, {x:0,y:1}, {x:0,y:-1}];
+                const randomDir = directions[Math.floor(Math.random() * directions.length)];
+                const newX = enemy.x + randomDir.x;
+                const newY = enemy.y + randomDir.y;
+                
+                // ばくだんがあるばしょはいどうできない
+                const bombBlocked = bombs.some(bomb => bomb.x === newX && bomb.y === newY);
+                
+                if (canMove(newX, newY) && !bombBlocked) {
+                    enemy.x = newX;
+                    enemy.y = newY;
+                }
+            });
         }
 
         // キーボードのイベント
@@ -400,6 +751,8 @@
 
         // ゲームループ
         function gameLoop() {
+            if (!gameRunning) return;
+            
             // ばくだんのタイマー
             for (let i = bombs.length - 1; i >= 0; i--) {
                 bombs[i].timer -= 50;
@@ -408,13 +761,27 @@
                 }
             }
             
+            // プレイヤーとてきのしょうとつチェック
+            enemies.forEach(enemy => {
+                if (enemy.x === player.x && enemy.y === player.y) {
+                    // BGMをていし
+                    if (bgmAudio) {
+                        bgmAudio.pause();
+                    }
+                    alert('まけ！てきにつかまりました');
+                    gameRunning = false;
+                }
+            });
+            
             draw();
         }
 
-        // ゲームかいし
-        createMap();
+        // スタートボタンのイベント
+        document.getElementById('startButton').addEventListener('click', startGame);
+
+        // ゲームループかいし
         setInterval(gameLoop, 50); // 50msごとにがめんこうしん
-        setInterval(moveEnemy, 500); // 500msごとにてきいどう
+        setInterval(moveEnemies, 500); // 500msごとにてきいどう
     </script>
 </body>
 </html>
