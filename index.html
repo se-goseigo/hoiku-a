@@ -45,9 +45,26 @@
     <div class="stage-info">
         <p id="stageDisplay">ステージ 1: そうげん</p>
     </div>
-    <div id="startButton" style="position: absolute; top: 300px; left: 50%; transform: translateX(-50%); 
-         background: #4CAF50; color: white; padding: 20px 40px; font-size: 24px; border: none; cursor: pointer; border-radius: 10px;">
-        クリックしてゲームをはじめる
+    <div id="stageSelect" style="position: absolute; top: 200px; left: 50%; transform: translateX(-50%); 
+         text-align: center; background: rgba(255,255,255,0.9); padding: 30px; border-radius: 15px; border: 3px solid #333;">
+        <h2 style="margin: 0 0 20px 0; color: #333;">ステージをえらんでください</h2>
+        <div style="display: flex; gap: 15px; justify-content: center; flex-wrap: wrap;">
+            <button onclick="startFromStage(1)" style="background: #90EE90; color: #333; padding: 15px 20px; border: 2px solid #333; border-radius: 8px; cursor: pointer; font-size: 16px; font-weight: bold;">
+                1面<br>そうげん
+            </button>
+            <button onclick="startFromStage(2)" style="background: #8B7355; color: white; padding: 15px 20px; border: 2px solid #333; border-radius: 8px; cursor: pointer; font-size: 16px; font-weight: bold;">
+                2面<br>やま
+            </button>
+            <button onclick="startFromStage(3)" style="background: #87CEEB; color: #333; padding: 15px 20px; border: 2px solid #333; border-radius: 8px; cursor: pointer; font-size: 16px; font-weight: bold;">
+                3面<br>そら
+            </button>
+            <button onclick="startFromStage(4)" style="background: #FF6347; color: white; padding: 15px 20px; border: 2px solid #333; border-radius: 8px; cursor: pointer; font-size: 16px; font-weight: bold;">
+                4面<br>かざん
+            </button>
+            <button onclick="startFromStage(5)" style="background: #2F2F2F; color: white; padding: 15px 20px; border: 2px solid #333; border-radius: 8px; cursor: pointer; font-size: 16px; font-weight: bold;">
+                5面<br>あんこく
+            </button>
+        </div>
     </div>
     <canvas id="gameCanvas" width="800" height="800"></canvas>
 
@@ -119,6 +136,10 @@
                 bgmFile = 'stage2.mp3';
             } else if (stage === 3) {
                 bgmFile = 'stage3.mp3';
+            } else if (stage === 4) {
+                bgmFile = 'stage4.mp3';
+            } else if (stage === 5) {
+                bgmFile = 'stage4.mp3'; // 5面は4面と同じBGMを使用
             }
             
             if (bgmFile) {
@@ -131,11 +152,11 @@
             }
         }
 
-        // ゲームをかいし
-        function startGame() {
+        // えらんだステージからかいし
+        function startFromStage(stage) {
             gameStarted = true;
-            document.getElementById('startButton').style.display = 'none';
-            showStageIntro(1);
+            document.getElementById('stageSelect').style.display = 'none';
+            showStageIntro(stage);
         }
 
         // ステージをはじめる
@@ -398,10 +419,23 @@
                 ctx.fillRect(x, y, 40, 60);
             }
             
-            // ファイアデーモンのおおきなえ
+            // ファイアデーモンのおおきなえ（簡略版）
             ctx.save();
-            ctx.scale(4, 4);
-            drawFireDemon(75, 60);
+            ctx.scale(3, 3);
+            // からだ（あかくろ）
+            ctx.fillStyle = '#8B0000';
+            ctx.fillRect(90, 80, 60, 50);
+            // あたま（つの付き）
+            ctx.fillStyle = '#DC143C';
+            ctx.fillRect(85, 70, 70, 30);
+            // つの（くろ）
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(90, 65, 6, 12);
+            ctx.fillRect(120, 65, 6, 12);
+            // め（ほのお）
+            ctx.fillStyle = '#FF4500';
+            ctx.fillRect(95, 78, 6, 6);
+            ctx.fillRect(115, 78, 6, 6);
             ctx.restore();
             
             // テキスト
@@ -429,10 +463,22 @@
                 ctx.fillRect(x, y, 3, 3);
             }
             
-            // シャドウキングのおおきなえ
+            // シャドウキングのおおきなえ（簡略版）
             ctx.save();
-            ctx.scale(4, 4);
-            drawShadowKing(75, 80);
+            ctx.scale(3, 3);
+            // からだ（くろ）
+            ctx.fillStyle = '#2F2F2F';
+            ctx.fillRect(90, 85, 60, 50);
+            // あたま（おうかん付き）
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(85, 70, 70, 30);
+            // やみのおうかん
+            ctx.fillStyle = '#4B0082';
+            ctx.fillRect(87, 65, 66, 12);
+            // め（むらさき、ひかる）
+            ctx.fillStyle = '#8A2BE2';
+            ctx.fillRect(95, 78, 6, 6);
+            ctx.fillRect(115, 78, 6, 6);
             ctx.restore();
             
             // テキスト
@@ -1181,8 +1227,7 @@
             draw();
         }
 
-        // スタートボタンのイベント
-        document.getElementById('startButton').addEventListener('click', startGame);
+        // ステージ選択は関数で直接呼び出し（onclickイベント）
 
         // ゲームループかいし
         setInterval(gameLoop, 50); // 50msごとにがめんこうしん
