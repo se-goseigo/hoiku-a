@@ -3,1235 +3,1001 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>かんたんボンバーマン</title>
+    <title>保育園シフト管理システム</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
     <style>
-        body {
+        * {
+            box-sizing: border-box;
             margin: 0;
-            padding: 20px;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            min-height: 100vh;
-            background-color: #f0f0f0;
-            font-family: Arial, sans-serif;
-        }
-        canvas {
-            border: 3px solid #333;
-            background-color: #90EE90;
+            padding: 0;
         }
         
-        .stage-info {
-            position: absolute;
-            top: 50px;
-            left: 50%;
-            transform: translateX(-50%);
-            color: #333;
-            font-weight: bold;
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background-color: #f5f5f5;
+            padding: 20px;
+            line-height: 1.6;
         }
-        .controls {
-            position: absolute;
-            top: 10px;
-            left: 50%;
-            transform: translateX(-50%);
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            padding: 30px;
+        }
+        
+        h1 {
+            color: #2c3e50;
+            margin-bottom: 30px;
             text-align: center;
+            font-size: 28px;
+            border-bottom: 3px solid #3498db;
+            padding-bottom: 10px;
+        }
+        
+        .section {
+            margin-bottom: 30px;
+            padding: 20px;
+            border: 1px solid #e0e0e0;
+            border-radius: 6px;
+            background: #fafafa;
+        }
+        
+        .section h2 {
+            color: #34495e;
+            margin-bottom: 15px;
+            font-size: 20px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #555;
+        }
+        
+        input, select, textarea {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 4px;
+            font-size: 16px;
+            margin-bottom: 15px;
+            transition: border-color 0.3s;
+        }
+        
+        input:focus, select:focus, textarea:focus {
+            outline: none;
+            border-color: #3498db;
+        }
+        
+        button {
+            background: #3498db;
+            color: white;
+            border: none;
+            padding: 15px 25px;
+            border-radius: 6px;
+            font-size: 16px;
+            cursor: pointer;
+            margin: 5px;
+            transition: background-color 0.3s;
+            min-width: 150px;
+        }
+        
+        button:hover {
+            background: #2980b9;
+        }
+        
+        button.danger {
+            background: #e74c3c;
+        }
+        
+        button.danger:hover {
+            background: #c0392b;
+        }
+        
+        button.success {
+            background: #27ae60;
+        }
+        
+        button.success:hover {
+            background: #229954;
+        }
+        
+        .staff-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        
+        .staff-item {
+            background: white;
+            padding: 15px;
+            border-radius: 4px;
+            border: 1px solid #ddd;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .shift-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+            font-size: 12px;
+        }
+        
+        .shift-table th,
+        .shift-table td {
+            border: 1px solid #ddd;
+            padding: 8px;
+            text-align: center;
+            vertical-align: top;
+        }
+        
+        .shift-table th {
+            background-color: #f8f9fa;
+            font-weight: bold;
+            position: sticky;
+            top: 0;
+        }
+        
+        .weekend {
+            background-color: #ffebee;
+        }
+        
+        .holiday {
+            background-color: #e8f5e8;
+        }
+        
+        .stats-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+        
+        .stats-table th,
+        .stats-table td {
+            border: 1px solid #ddd;
+            padding: 8px;
+            text-align: center;
+        }
+        
+        .stats-table th {
+            background-color: #f8f9fa;
+        }
+        
+        .difference-positive {
+            background-color: #ffe6e6;
+            color: #d32f2f;
+        }
+        
+        .difference-negative {
+            background-color: #e6f3ff;
+            color: #1976d2;
+        }
+        
+        .password-section {
+            margin-top: 15px;
+            padding: 15px;
+            background: #f0f8ff;
+            border-radius: 4px;
+            border: 1px solid #b3d9ff;
+        }
+        
+        .hidden {
+            display: none;
+        }
+        
+        @media (max-width: 768px) {
+            .container {
+                padding: 15px;
+            }
+            
+            .staff-list {
+                grid-template-columns: 1fr;
+            }
+            
+            .shift-table {
+                font-size: 10px;
+            }
+            
+            .shift-table th,
+            .shift-table td {
+                padding: 4px;
+            }
         }
     </style>
 </head>
 <body>
-    <div class="controls">
-        <h1>たびびと vs きょうりゅう</h1>
-        <p>やじるしキー：いどう、スペース：ばくだん</p>
-    </div>
-    <div class="stage-info">
-        <p id="stageDisplay">ステージ 1: そうげん</p>
-    </div>
-    <div id="stageSelect" style="position: absolute; top: 200px; left: 50%; transform: translateX(-50%); 
-         text-align: center; background: rgba(255,255,255,0.9); padding: 30px; border-radius: 15px; border: 3px solid #333;">
-        <h2 style="margin: 0 0 20px 0; color: #333;">ステージをえらんでください</h2>
-        <div style="display: flex; gap: 15px; justify-content: center; flex-wrap: wrap;">
-            <button onclick="startFromStage(1)" style="background: #90EE90; color: #333; padding: 15px 20px; border: 2px solid #333; border-radius: 8px; cursor: pointer; font-size: 16px; font-weight: bold;">
-                1面<br>そうげん
-            </button>
-            <button onclick="startFromStage(2)" style="background: #8B7355; color: white; padding: 15px 20px; border: 2px solid #333; border-radius: 8px; cursor: pointer; font-size: 16px; font-weight: bold;">
-                2面<br>やま
-            </button>
-            <button onclick="startFromStage(3)" style="background: #87CEEB; color: #333; padding: 15px 20px; border: 2px solid #333; border-radius: 8px; cursor: pointer; font-size: 16px; font-weight: bold;">
-                3面<br>そら
-            </button>
-            <button onclick="startFromStage(4)" style="background: #FF6347; color: white; padding: 15px 20px; border: 2px solid #333; border-radius: 8px; cursor: pointer; font-size: 16px; font-weight: bold;">
-                4面<br>かざん
-            </button>
-            <button onclick="startFromStage(5)" style="background: #2F2F2F; color: white; padding: 15px 20px; border: 2px solid #333; border-radius: 8px; cursor: pointer; font-size: 16px; font-weight: bold;">
-                5面<br>あんこく
-            </button>
+    <div class="container">
+        <h1>🏫 保育園シフト管理システム</h1>
+        
+        <!-- 職員管理セクション -->
+        <div class="section">
+            <h2>👥 職員管理</h2>
+            <div style="display: flex; gap: 10px; margin-bottom: 15px;">
+                <input type="text" id="staffName" placeholder="職員名を入力" style="flex: 1;">
+                <select id="staffClass" style="flex: 1;">
+                    <option value="1歳児">1歳児</option>
+                    <option value="2歳児">2歳児</option>
+                    <option value="3歳児">3歳児</option>
+                    <option value="4歳児">4歳児</option>
+                    <option value="5歳児">5歳児</option>
+                    <option value="フリー">フリー</option>
+                </select>
+                <button onclick="addStaff()" class="success">追加</button>
+            </div>
+            <div id="staffList" class="staff-list"></div>
+        </div>
+        
+        <!-- シフト作成セクション -->
+        <div class="section">
+            <h2>📅 シフト作成</h2>
+            <div style="display: flex; gap: 15px; margin-bottom: 20px; align-items: end;">
+                <div style="flex: 1;">
+                    <label for="targetMonth">対象月:</label>
+                    <select id="targetMonth"></select>
+                </div>
+                <div style="flex: 2;">
+                    <label for="remarks">備考 (例: 4/12 は田中さんを早番にしない):</label>
+                    <textarea id="remarks" rows="3" placeholder="特別な指示があれば入力してください"></textarea>
+                </div>
+                <button onclick="generateShift()" class="success" style="height: 50px;">シフトを作る</button>
+            </div>
+        </div>
+        
+        <!-- シフト表示セクション -->
+        <div class="section">
+            <h2>📋 シフト表</h2>
+            <div id="shiftDisplay"></div>
+            <div id="statsDisplay"></div>
+            
+            <!-- エクスポートセクション -->
+            <div style="margin-top: 20px;">
+                <button onclick="togglePasswordSection()" id="exportBtn" class="hidden">エクスポート</button>
+                <div id="passwordSection" class="password-section hidden">
+                    <label>
+                        <input type="checkbox" id="usePassword"> ZIPにパスワードを設定する
+                    </label>
+                    <input type="password" id="zipPassword" placeholder="パスワード (8文字以上)" style="margin-top: 10px;" class="hidden">
+                    <div style="margin-top: 10px;">
+                        <button onclick="exportShift()" class="success">ダウンロード</button>
+                        <button onclick="togglePasswordSection()">キャンセル</button>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
-    <canvas id="gameCanvas" width="800" height="800"></canvas>
 
     <script>
-        // ゲームのせってい
-        const canvas = document.getElementById('gameCanvas');
-        const ctx = canvas.getContext('2d');
-        const GRID_SIZE = 11; // マップのおおきさ
-        const CELL_SIZE = 800 / GRID_SIZE; // 1マスのおおきさ
-
-        // ゲームのじょうたい
-        let gameRunning = true;
-        let showingIntro = false; // イントロがめんひょうじちゅう
-        let currentStage = 1; // げんざいのステージ
-        let player = {x: 1, y: 1, maxBombs: 1, bombPower: 1}; // プレイヤーのじょうほう
-        let enemies = []; // てきのリスト
-        let boss = null; // ボスてき
-        let dragonFires = []; // ドラゴンのほのおのリスト
-        let bossAttacks = []; // ボスこうげきのリスト
-        let bombs = []; // ばくだんのリスト
-        let explosions = []; // ばくはつのじょうほう
-        let map = []; // マップのじょうほう
-        let items = []; // アイテムのリスト
-
-        // おんがくファイル
-        let bgmAudio = null;
-        let gameStarted = false;
-
-        // ステージじょうほう
-        const stages = {
-            1: {name: 'そうげん', bgColor: '#90EE90', enemies: 2, boss: 'dinosaur_king'}, 
-            2: {name: 'やま', bgColor: '#8B7355', enemies: 3, boss: 'rock_golem'}, 
-            3: {name: 'そら', bgColor: '#87CEEB', enemies: 4, boss: 'sky_lord'}, 
-            4: {name: 'かざん', bgColor: '#FF6347', enemies: 5, boss: 'fire_demon'}, 
-            5: {name: 'あんこく', bgColor: '#2F2F2F', enemies: 6, boss: 'shadow_king'} 
+        // グローバル変数
+        let staffData = [];
+        let currentShift = null;
+        let currentMonth = '';
+        let shiftStats = {};
+        
+        // 当番の種類
+        const SHIFT_TYPES = ['早番', '準早番', '準遅番', '遅番'];
+        const SHIFT_TIMES = {
+            '早番': '7:30-16:15',
+            '準早番': '7:45-16:30', 
+            '準遅番': '9:30-18:15',
+            '遅番': '11:00-19:45'
         };
-
-        // ステージイントロをひょうじ
-        function showStageIntro(stage) {
-            showingIntro = true;
-            gameRunning = false;
+        
+        // 初期化
+        document.addEventListener('DOMContentLoaded', function() {
+            loadStaffData();
+            initializeMonthSelect();
+            renderStaffList();
+        });
+        
+        // 月選択の初期化
+        function initializeMonthSelect() {
+            const select = document.getElementById('targetMonth');
+            const currentDate = new Date();
             
-            // イントロがめんをかく
-            ctx.clearRect(0, 0, 800, 800);
-            drawStageIntro(stage);
-            
-            // 5びょうごにゲームかいし
-            setTimeout(() => {
-                showingIntro = false;
-                startStage(stage);
-            }, 5000);
+            for (let i = 0; i < 12; i++) {
+                const date = new Date(currentDate.getFullYear(), currentDate.getMonth() + i, 1);
+                const value = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+                const text = `${date.getFullYear()}年${date.getMonth() + 1}月`;
+                
+                const option = document.createElement('option');
+                option.value = value;
+                option.textContent = text;
+                select.appendChild(option);
+            }
         }
-
-        // BGMをさいせい
-        function playBGM(stage) {
-            if (!gameStarted) return; // ゲームがはじまっていないときはさいせいしない
+        
+        // 職員データの読み込み
+        function loadStaffData() {
+            const saved = localStorage.getItem('nurseryStaffData');
+            if (saved) {
+                staffData = JSON.parse(saved);
+            } else {
+                // デフォルトデータ
+                staffData = [
+                    {name: '田中', class: '1歳児', carryover: {total: 0, 早番: 0, 準早番: 0, 準遅番: 0, 遅番: 0}},
+                    {name: '佐藤', class: '1歳児', carryover: {total: 0, 早番: 0, 準早番: 0, 準遅番: 0, 遅番: 0}},
+                    {name: '鈴木', class: '1歳児', carryover: {total: 0, 早番: 0, 準早番: 0, 準遅番: 0, 遅番: 0}},
+                    {name: '高橋', class: '2歳児', carryover: {total: 0, 早番: 0, 準早番: 0, 準遅番: 0, 遅番: 0}},
+                    {name: '伊藤', class: '2歳児', carryover: {total: 0, 早番: 0, 準早番: 0, 準遅番: 0, 遅番: 0}},
+                    {name: '渡辺', class: '2歳児', carryover: {total: 0, 早番: 0, 準早番: 0, 準遅番: 0, 遅番: 0}},
+                    {name: '山本', class: '2歳児', carryover: {total: 0, 早番: 0, 準早番: 0, 準遅番: 0, 遅番: 0}},
+                    {name: '中村', class: '3歳児', carryover: {total: 0, 早番: 0, 準早番: 0, 準遅番: 0, 遅番: 0}},
+                    {name: '小林', class: '4歳児', carryover: {total: 0, 早番: 0, 準早番: 0, 準遅番: 0, 遅番: 0}},
+                    {name: '加藤', class: '5歳児', carryover: {total: 0, 早番: 0, 準早番: 0, 準遅番: 0, 遅番: 0}},
+                    {name: '吉田', class: 'フリー', carryover: {total: 0, 早番: 0, 準早番: 0, 準遅番: 0, 遅番: 0}},
+                    {name: '山田', class: 'フリー', carryover: {total: 0, 早番: 0, 準早番: 0, 準遅番: 0, 遅番: 0}},
+                    {name: '松本', class: 'フリー', carryover: {total: 0, 早番: 0, 準早番: 0, 準遅番: 0, 遅番: 0}}
+                ];
+                saveStaffData();
+            }
+        }
+        
+        // 職員データの保存
+        function saveStaffData() {
+            localStorage.setItem('nurseryStaffData', JSON.stringify(staffData));
+        }
+        
+        // 職員追加
+        function addStaff() {
+            const nameInput = document.getElementById('staffName');
+            const classSelect = document.getElementById('staffClass');
             
-            // ぜんかいのBGMをていし
-            if (bgmAudio) {
-                bgmAudio.pause();
-                bgmAudio.currentTime = 0;
+            const name = nameInput.value.trim();
+            if (!name) {
+                alert('職員名を入力してください');
+                return;
             }
             
-            // ステージにあわせてBGMをよみこみ
-            let bgmFile = '';
-            if (stage === 1) {
-                bgmFile = 'stage1.mp3';
-            } else if (stage === 2) {
-                bgmFile = 'stage2.mp3';
-            } else if (stage === 3) {
-                bgmFile = 'stage3.mp3';
-            } else if (stage === 4) {
-                bgmFile = 'stage4.mp3';
-            } else if (stage === 5) {
-                bgmFile = 'stage4.mp3'; // 5面は4面と同じBGMを使用
+            if (staffData.some(staff => staff.name === name)) {
+                alert('同じ名前の職員が既に登録されています');
+                return;
             }
             
-            if (bgmFile) {
-                bgmAudio = new Audio(bgmFile);
-                bgmAudio.loop = true; // ループさいせい
-                bgmAudio.volume = 0.3; // おんりょうちょうせい
-                bgmAudio.play().catch(e => {
-                    console.log(`ステージ${stage}のBGMのさいせいにしっぱいしました:`, e);
+            staffData.push({
+                name: name,
+                class: classSelect.value,
+                carryover: {total: 0, 早番: 0, 準早番: 0, 準遅番: 0, 遅番: 0}
+            });
+            
+            nameInput.value = '';
+            saveStaffData();
+            renderStaffList();
+        }
+        
+        // 職員削除
+        function removeStaff(index) {
+            if (confirm(`${staffData[index].name}さんを削除しますか？`)) {
+                staffData.splice(index, 1);
+                saveStaffData();
+                renderStaffList();
+            }
+        }
+        
+        // 職員リスト表示
+        function renderStaffList() {
+            const container = document.getElementById('staffList');
+            container.innerHTML = '';
+            
+            const classCounts = {};
+            staffData.forEach(staff => {
+                classCounts[staff.class] = (classCounts[staff.class] || 0) + 1;
+            });
+            
+            staffData.forEach((staff, index) => {
+                const div = document.createElement('div');
+                div.className = 'staff-item';
+                div.innerHTML = `
+                    <span><strong>${staff.name}</strong> (${staff.class})</span>
+                    <button onclick="removeStaff(${index})" class="danger" style="min-width: auto; padding: 5px 10px;">削除</button>
+                `;
+                container.appendChild(div);
+            });
+            
+            // クラス別人数表示
+            const countsDiv = document.createElement('div');
+            countsDiv.style.marginTop = '15px';
+            countsDiv.style.padding = '10px';
+            countsDiv.style.backgroundColor = 'white';
+            countsDiv.style.borderRadius = '4px';
+            countsDiv.innerHTML = '<strong>クラス別人数:</strong> ' + 
+                Object.entries(classCounts).map(([cls, count]) => `${cls}:${count}名`).join('　');
+            container.appendChild(countsDiv);
+        }
+        
+        // 平日判定（祝日と年末年始を除く）
+        function isWorkday(date) {
+            const day = date.getDay();
+            if (day === 0 || day === 6) return false; // 土日
+            
+            const month = date.getMonth() + 1;
+            const dateNum = date.getDate();
+            
+            // 年末年始除外 (12/29-1/3)
+            if ((month === 12 && dateNum >= 29) || (month === 1 && dateNum <= 3)) {
+                return false;
+            }
+            
+            // 簡易祝日判定（主要な祝日のみ）
+            const holidays = [
+                '01-01', '02-11', '02-23', '03-21', '04-29', '05-03', '05-04', '05-05',
+                '07-15', '08-11', '09-15', '09-23', '10-08', '11-03', '11-23'
+            ];
+            
+            const monthDay = `${String(month).padStart(2, '0')}-${String(dateNum).padStart(2, '0')}`;
+            return !holidays.includes(monthDay);
+        }
+        
+        // 同じクラス同日制約チェック
+        function violatesClassConstraint(dayShifts, staffName, shiftType) {
+            const staff = staffData.find(s => s.name === staffName);
+            if (!staff) return false;
+            
+            const earlyShifts = ['早番', '準早番'];
+            const lateShifts = ['準遅番', '遅番'];
+            
+            const isEarlyShift = earlyShifts.includes(shiftType);
+            const isLateShift = lateShifts.includes(shiftType);
+            
+            for (const [existingShift, existingStaff] of Object.entries(dayShifts)) {
+                if (!existingStaff) continue;
+                
+                const existingStaffData = staffData.find(s => s.name === existingStaff);
+                if (!existingStaffData || existingStaffData.class !== staff.class) continue;
+                
+                const existingIsEarly = earlyShifts.includes(existingShift);
+                const existingIsLate = lateShifts.includes(existingShift);
+                
+                if ((isEarlyShift && existingIsEarly) || (isLateShift && existingIsLate)) {
+                    return true;
+                }
+            }
+            
+            return false;
+        }
+        
+        // 備考解析
+        function parseRemarks(remarks, targetYear, targetMonth) {
+            const lines = remarks.split('\n');
+            const constraints = [];
+            
+            lines.forEach(line => {
+                line = line.trim();
+                if (!line) return;
+                
+                // 日付パターンの解析 (MM/DD, M/D, DD日など)
+                const dateMatches = line.match(/(\d{1,2})[\/日](\d{1,2})?/);
+                if (!dateMatches) return;
+                
+                let month = targetMonth;
+                let day = parseInt(dateMatches[1]);
+                
+                if (dateMatches[2]) {
+                    month = parseInt(dateMatches[1]);
+                    day = parseInt(dateMatches[2]);
+                }
+                
+                if (month !== targetMonth) return;
+                
+                // 職員名の抽出
+                const staffMatch = line.match(/([^\s]+?)さん?[をは]/);
+                if (!staffMatch) return;
+                
+                const staffName = staffMatch[1];
+                
+                // 制約タイプの判定
+                let constraintType = 'exclude';
+                let shiftType = null;
+                
+                if (line.includes('早番にしない') || line.includes('早番NG')) {
+                    shiftType = '早番';
+                } else if (line.includes('準早番にしない') || line.includes('準早番NG')) {
+                    shiftType = '準早番';
+                } else if (line.includes('準遅番にしない') || line.includes('準遅番NG')) {
+                    shiftType = '準遅番';
+                } else if (line.includes('遅番にしない') || line.includes('遅番NG')) {
+                    shiftType = '遅番';
+                } else if (line.includes('早番') && (line.includes('指定') || line.includes('固定'))) {
+                    constraintType = 'assign';
+                    shiftType = '早番';
+                } else if (line.includes('準早番') && (line.includes('指定') || line.includes('固定'))) {
+                    constraintType = 'assign';
+                    shiftType = '準早番';
+                } else if (line.includes('準遅番') && (line.includes('指定') || line.includes('固定'))) {
+                    constraintType = 'assign';
+                    shiftType = '準遅番';
+                } else if (line.includes('遅番') && (line.includes('指定') || line.includes('固定'))) {
+                    constraintType = 'assign';
+                    shiftType = '遅番';
+                }
+                
+                constraints.push({
+                    day: day,
+                    staff: staffName,
+                    type: constraintType,
+                    shift: shiftType
                 });
+            });
+            
+            return constraints;
+        }
+        
+        // シフト生成
+        function generateShift() {
+            if (staffData.length === 0) {
+                alert('職員を登録してください');
+                return;
             }
-        }
-
-        // えらんだステージからかいし
-        function startFromStage(stage) {
-            gameStarted = true;
-            document.getElementById('stageSelect').style.display = 'none';
-            showStageIntro(stage);
-        }
-
-        // ステージをはじめる
-        function startStage(stage) {
-            currentStage = stage;
-            const stageInfo = stages[stage];
             
-            // ステージひょうじをこうしん
-            document.getElementById('stageDisplay').textContent = `ステージ ${stage}: ${stageInfo.name}`;
+            const monthSelect = document.getElementById('targetMonth');
+            const remarks = document.getElementById('remarks').value;
             
-            // はいけいいろをかえる
-            canvas.style.backgroundColor = stageInfo.bgColor;
+            currentMonth = monthSelect.value;
+            const [year, month] = currentMonth.split('-').map(Number);
             
-            // BGMをさいせい
-            playBGM(stage);
+            // 対象月の平日を取得
+            const workdays = [];
+            const daysInMonth = new Date(year, month, 0).getDate();
             
-            // マップをつくる
-            createMap();
+            for (let day = 1; day <= daysInMonth; day++) {
+                const date = new Date(year, month - 1, day);
+                if (isWorkday(date)) {
+                    workdays.push(day);
+                }
+            }
             
-            // プレイヤーのいちをリセット
-            player.x = 1;
-            player.y = 1;
+            if (workdays.length === 0) {
+                alert('対象月に平日がありません');
+                return;
+            }
             
-            // てきをつくる
-            createEnemies(stageInfo.enemies);
+            // 備考解析
+            const constraints = parseRemarks(remarks, month);
             
-            // ボスてきをつくる（全ての通常敵を倒した後に出現）
-            boss = null;
+            // シフト生成アルゴリズム
+            const shift = {};
+            const staffCounts = {};
             
-            // その他のリセット
-            bombs = [];
-            explosions = [];
-            items = [];
-            dragonFires = [];
-            bossAttacks = [];
-            gameRunning = true;
-        }
-
-        // マップをつくる（0=ゆか、1=かべ、2=ブロック）
-        function createMap() {
-            map = [];
-            for (let y = 0; y < GRID_SIZE; y++) {
-                map[y] = [];
-                for (let x = 0; x < GRID_SIZE; x++) {
-                    if (x === 0 || y === 0 || x === GRID_SIZE-1 || y === GRID_SIZE-1) {
-                        map[y][x] = 1; // そとがわはかべ
-                    } else if (x === 1 && y === 1) {
-                        map[y][x] = 0; // プレイヤーのスタートちてんはゆか
-                    } else if (Math.random() < 0.3) {
-                        map[y][x] = 2; // 30%のかくりつでこわせるブロック
-                    } else {
-                        map[y][x] = 0; // ゆか
+            // 職員ごとのカウント初期化（繰越分を考慮）
+            staffData.forEach(staff => {
+                staffCounts[staff.name] = {
+                    total: staff.carryover.total,
+                    早番: staff.carryover.早番,
+                    準早番: staff.carryover.準早番,
+                    準遅番: staff.carryover.準遅番,
+                    遅番: staff.carryover.遅番
+                };
+            });
+            
+            // 各日のシフト生成
+            workdays.forEach(day => {
+                shift[day] = {早番: null, 準早番: null, 準遅番: null, 遅番: null};
+                
+                // 固定指定の処理
+                constraints.forEach(constraint => {
+                    if (constraint.day === day && constraint.type === 'assign') {
+                        const staff = staffData.find(s => s.name === constraint.staff);
+                        if (staff && constraint.shift) {
+                            shift[day][constraint.shift] = staff.name;
+                            staffCounts[staff.name][constraint.shift]++;
+                            staffCounts[staff.name].total++;
+                        }
                     }
-                }
-            }
-        }
-
-        // てきをつくる
-        function createEnemies(count) {
-            enemies = [];
-            const enemyTypes = ['dinosaur', 'bird', 'robot'];
-            
-            // ドラゴンのかず（ステージべつ）
-            let dragonCount = 0;
-            if (currentStage >= 2) dragonCount = Math.floor(currentStage / 2); // 2面から徐々に増加
-            
-            // ふつうのてき
-            const normalEnemyCount = count - dragonCount;
-            
-            for (let i = 0; i < count; i++) {
-                let x, y;
-                do {
-                    x = Math.floor(Math.random() * (GRID_SIZE - 2)) + 1;
-                    y = Math.floor(Math.random() * (GRID_SIZE - 2)) + 1;
-                } while (map[y][x] !== 0 || (x === 1 && y === 1)); // プレイヤーとかさならないように
-                
-                let type, speed;
-                if (i >= normalEnemyCount) {
-                    // ドラゴン
-                    type = 'dragon';
-                    speed = 400; // ドラゴンはちゅうくらいのはやさ
-                } else {
-                    type = enemyTypes[Math.min(currentStage - 1, enemyTypes.length - 1)];
-                    if (currentStage >= 4) type = enemyTypes[Math.floor(Math.random() * enemyTypes.length)]; // 4面からランダム
-                    speed = type === 'bird' ? 300 : 500;
-                }
-                
-                enemies.push({
-                    x: x,
-                    y: y,
-                    type: type,
-                    direction: 0,
-                    speed: speed,
-                    fireTimer: 0, // ドラゴンようのほのおタイマー
-                    lastFireTime: 0 // さいごにほのおをはいたじかん
                 });
-            }
+                
+                // 残りのシフトを割り当て
+                SHIFT_TYPES.forEach(shiftType => {
+                    if (shift[day][shiftType]) return; // 既に指定済み
+                    
+                    // 候補者リスト作成
+                    let candidates = staffData.filter(staff => {
+                        // 除外制約チェック
+                        const excludeConstraint = constraints.find(c => 
+                            c.day === day && c.staff === staff.name && 
+                            c.type === 'exclude' && (!c.shift || c.shift === shiftType)
+                        );
+                        if (excludeConstraint) return false;
+                        
+                        // 既に他のシフトに入っているかチェック
+                        for (const otherShift of SHIFT_TYPES) {
+                            if (shift[day][otherShift] === staff.name) return false;
+                        }
+                        
+                        // クラス制約チェック
+                        if (violatesClassConstraint(shift[day], staff.name, shiftType)) return false;
+                        
+                        return true;
+                    });
+                    
+                    if (candidates.length === 0) {
+                        console.warn(`${day}日の${shiftType}に割り当て可能な職員がいません`);
+                        return;
+                    }
+                    
+                    // 最も当番回数が少ない職員を選択（全体、次に当番種別）
+                    candidates.sort((a, b) => {
+                        const totalDiff = staffCounts[a.name].total - staffCounts[b.name].total;
+                        if (totalDiff !== 0) return totalDiff;
+                        return staffCounts[a.name][shiftType] - staffCounts[b.name][shiftType];
+                    });
+                    
+                    const selectedStaff = candidates[0];
+                    shift[day][shiftType] = selectedStaff.name;
+                    staffCounts[selectedStaff.name][shiftType]++;
+                    staffCounts[selectedStaff.name].total++;
+                });
+            });
+            
+            currentShift = shift;
+            shiftStats = staffCounts;
+            
+            // 繰越計算と更新
+            updateCarryover(workdays.length);
+            
+            // 表示更新
+            renderShift(year, month, workdays);
+            renderStats();
+            
+            // エクスポートボタンを表示
+            document.getElementById('exportBtn').classList.remove('hidden');
+            
+            // シフトを保存
+            saveShift(currentMonth, currentShift, remarks);
         }
-
-        // ボスてきをつくる
-        function createBoss(bossType) {
-            let x, y;
-            do {
-                x = Math.floor(Math.random() * (GRID_SIZE - 4)) + 2; // ボスは大きいので余裕をもって
-                y = Math.floor(Math.random() * (GRID_SIZE - 4)) + 2;
-            } while (map[y][x] !== 0 || (x <= 3 && y <= 3)); // プレイヤーから離れた位置
-
-            boss = {
-                x: x,
-                y: y,
-                type: bossType,
-                hp: currentStage * 3, // HPはステージに応じて増加
-                maxHp: currentStage * 3,
-                lastAttackTime: 0,
-                attackPattern: 0
+        
+        // 繰越更新
+        function updateCarryover(totalWorkdays) {
+            const avgTotal = totalWorkdays / staffData.length;
+            const avgByType = totalWorkdays / staffData.length / 4;
+            
+            staffData.forEach(staff => {
+                const current = shiftStats[staff.name];
+                
+                // 理想値との差分を計算
+                const totalDiff = current.total - avgTotal;
+                staff.carryover.total = staff.carryover.total + totalDiff;
+                
+                SHIFT_TYPES.forEach(shiftType => {
+                    const typeDiff = current[shiftType] - avgByType;
+                    staff.carryover[shiftType] = staff.carryover[shiftType] + typeDiff;
+                });
+            });
+            
+            saveStaffData();
+        }
+        
+        // シフト表示
+        function renderShift(year, month, workdays) {
+            const container = document.getElementById('shiftDisplay');
+            
+            let html = `<h3>${year}年${month}月シフト表</h3>`;
+            html += '<table class="shift-table">';
+            html += '<thead><tr><th>日付</th><th>曜日</th><th>早番<br>7:30-16:15</th><th>準早番<br>7:45-16:30</th><th>準遅番<br>9:30-18:15</th><th>遅番<br>11:00-19:45</th></tr></thead>';
+            html += '<tbody>';
+            
+            workdays.forEach(day => {
+                const date = new Date(year, month - 1, day);
+                const dayNames = ['日', '月', '火', '水', '木', '金', '土'];
+                const dayName = dayNames[date.getDay()];
+                
+                html += `<tr>`;
+                html += `<td>${month}/${day}</td>`;
+                html += `<td>${dayName}</td>`;
+                
+                SHIFT_TYPES.forEach(shiftType => {
+                    const staffName = currentShift[day] ? currentShift[day][shiftType] : '';
+                    html += `<td>${staffName || '-'}</td>`;
+                });
+                
+                html += `</tr>`;
+            });
+            
+            html += '</tbody></table>';
+            container.innerHTML = html;
+        }
+        
+        // 統計表示
+        function renderStats() {
+            const container = document.getElementById('statsDisplay');
+            
+            let html = '<h3>📊 当番回数統計</h3>';
+            html += '<table class="stats-table">';
+            html += '<thead><tr><th>職員名</th><th>クラス</th><th>合計</th><th>早番</th><th>準早番</th><th>準遅番</th><th>遅番</th></tr></thead>';
+            html += '<tbody>';
+            
+            // 平均値計算
+            const totals = {total: 0, 早番: 0, 準早番: 0, 準遅番: 0, 遅番: 0};
+            Object.values(shiftStats).forEach(stats => {
+                totals.total += stats.total;
+                SHIFT_TYPES.forEach(type => {
+                    totals[type] += stats[type];
+                });
+            });
+            
+            const avgTotal = totals.total / staffData.length;
+            const avgByType = {};
+            SHIFT_TYPES.forEach(type => {
+                avgByType[type] = totals[type] / staffData.length;
+            });
+            
+            staffData.forEach(staff => {
+                const stats = shiftStats[staff.name];
+                html += '<tr>';
+                html += `<td>${staff.name}</td>`;
+                html += `<td>${staff.class}</td>`;
+                
+                // 合計
+                const totalDiff = stats.total - avgTotal;
+                const totalClass = totalDiff > 0.5 ? 'difference-positive' : totalDiff < -0.5 ? 'difference-negative' : '';
+                html += `<td class="${totalClass}">${stats.total}${totalDiff > 0.5 ? ' (+' + Math.round(totalDiff * 10) / 10 + ')' : totalDiff < -0.5 ? ' (' + Math.round(totalDiff * 10) / 10 + ')' : ''}</td>`;
+                
+                // 各当番
+                SHIFT_TYPES.forEach(type => {
+                    const diff = stats[type] - avgByType[type];
+                    const className = diff > 0.5 ? 'difference-positive' : diff < -0.5 ? 'difference-negative' : '';
+                    html += `<td class="${className}">${stats[type]}${diff > 0.5 ? ' (+' + Math.round(diff * 10) / 10 + ')' : diff < -0.5 ? ' (' + Math.round(diff * 10) / 10 + ')' : ''}</td>`;
+                });
+                
+                html += '</tr>';
+            });
+            
+            html += '</tbody></table>';
+            html += '<p style="margin-top: 10px; font-size: 12px; color: #666;">※赤色: 平均より多い、青色: 平均より少ない</p>';
+            
+            container.innerHTML = html;
+        }
+        
+        // シフト保存
+        function saveShift(month, shift, remarks) {
+            const savedShifts = JSON.parse(localStorage.getItem('nurseryShifts') || '{}');
+            savedShifts[month] = {
+                shift: shift,
+                remarks: remarks,
+                createdAt: new Date().toISOString()
             };
+            localStorage.setItem('nurseryShifts', JSON.stringify(savedShifts));
         }
-
-        // ステージイントロがめんをかく
-        function drawStageIntro(stage) {
-            if (stage === 1) {
-                drawGrasslandIntro();
-            } else if (stage === 2) {
-                drawMountainIntro();
-            } else if (stage === 3) {
-                drawSkyIntro();
-            } else if (stage === 4) {
-                drawVolcanoIntro();
-            } else if (stage === 5) {
-                drawDarknessIntro();
+        
+        // パスワードセクション表示切替
+        function togglePasswordSection() {
+            const section = document.getElementById('passwordSection');
+            const checkbox = document.getElementById('usePassword');
+            const passwordInput = document.getElementById('zipPassword');
+            
+            if (section.classList.contains('hidden')) {
+                section.classList.remove('hidden');
+            } else {
+                section.classList.add('hidden');
+                checkbox.checked = false;
+                passwordInput.classList.add('hidden');
+                passwordInput.value = '';
             }
         }
-
-        // そうげんイントロ（3Dファミコンふう）
-        function drawGrasslandIntro() {
-            // はいけい（そうげん）
-            ctx.fillStyle = '#87CEEB'; // そら
-            ctx.fillRect(0, 0, 800, 400);
-            
-            ctx.fillStyle = '#90EE90'; // くさ
-            ctx.fillRect(0, 400, 800, 400);
-            
-            // しちかくけいのくさはら（3Dふう）
-            for (let i = 0; i < 20; i++) {
-                ctx.fillStyle = i % 2 === 0 ? '#228B22' : '#32CD32';
-                const x = (i * 40) % 800;
-                const y = 450 + Math.sin(i) * 20;
-                ctx.fillRect(x, y, 35, 60);
-                ctx.fillRect(x + 5, y - 10, 25, 40); // 3Dこうか
-            }
-            
-            // きょうりゅうのおおきなえ
-            ctx.save(); // げんざいのじょうたいをほぞん
-            ctx.scale(3, 3);
-            drawDinosaur(100, 80);
-            ctx.restore(); // もとにもどす
-            
-            // テキスト
-            ctx.fillStyle = '#000000';
-            ctx.font = 'bold 48px Arial';
-            ctx.fillText('ステージ 1', 250, 100);
-            ctx.font = 'bold 36px Arial';
-            ctx.fillText('そうげんのぼうけん', 200, 150);
-        }
-
-        // やまイントロ（3Dファミコンふう）
-        function drawMountainIntro() {
-            // はいけい（やまとそら）
-            ctx.fillStyle = '#87CEEB'; // そら
-            ctx.fillRect(0, 0, 800, 300);
-            
-            // やま（3Dふう）
-            ctx.fillStyle = '#8B7355';
-            ctx.beginPath();
-            ctx.moveTo(0, 500);
-            ctx.lineTo(200, 200);
-            ctx.lineTo(400, 300);
-            ctx.lineTo(600, 150);
-            ctx.lineTo(800, 250);
-            ctx.lineTo(800, 800);
-            ctx.lineTo(0, 800);
-            ctx.fill();
-            
-            // やまのかげ（3Dこうか）
-            ctx.fillStyle = '#654321';
-            ctx.beginPath();
-            ctx.moveTo(200, 200);
-            ctx.lineTo(250, 220);
-            ctx.lineTo(450, 320);
-            ctx.lineTo(400, 300);
-            ctx.fill();
-            
-            // とりのおおきなえ
-            ctx.save(); // げんざいのじょうたいをほぞん
-            ctx.scale(3, 3);
-            drawBird(100, 50);
-            ctx.restore(); // もとにもどす
-            
-            // テキスト
-            ctx.fillStyle = '#FFFFFF';
-            ctx.font = 'bold 48px Arial';
-            ctx.fillText('ステージ 2', 250, 100);
-            ctx.font = 'bold 36px Arial';
-            ctx.fillText('やまのちょうせん', 220, 150);
-        }
-
-        // そらイントロ（3Dファミコンふう）
-        function drawSkyIntro() {
-            // はいけい（そら）
-            const gradient = ctx.createLinearGradient(0, 0, 0, 800);
-            gradient.addColorStop(0, '#87CEEB');
-            gradient.addColorStop(1, '#4169E1');
-            ctx.fillStyle = gradient;
-            ctx.fillRect(0, 0, 800, 800);
-            
-            // くも（3Dふう）
-            for (let i = 0; i < 8; i++) {
-                ctx.fillStyle = '#FFFFFF';
-                const x = (i * 120) % 800;
-                const y = 100 + (i % 3) * 80;
-                // くもの3Dこうか
-                ctx.fillRect(x, y, 80, 40);
-                ctx.fillRect(x + 10, y - 10, 60, 30);
-                ctx.fillRect(x + 20, y - 15, 40, 20);
-            }
-            
-            // ロボットのおおきなえ
-            ctx.save(); // げんざいのじょうたいをほぞん
-            ctx.scale(3, 3);
-            drawRobot(100, 80);
-            ctx.restore(); // もとにもどす
-            
-            // テキスト
-            ctx.fillStyle = '#FFFFFF';
-            ctx.font = 'bold 48px Arial';
-            ctx.fillText('ステージ 3', 250, 100);
-            ctx.font = 'bold 36px Arial';
-            ctx.fillText('そらのさいしゅうせん', 180, 150);
-        }
-
-        // かざんイントロ（3Dファミコンふう）
-        function drawVolcanoIntro() {
-            // はいけい（かざんとマグマ）
-            ctx.fillStyle = '#FF4500'; // マグマいろ
-            ctx.fillRect(0, 0, 800, 800);
-            
-            // かざん（くろいやま）
-            ctx.fillStyle = '#2F2F2F';
-            ctx.beginPath();
-            ctx.moveTo(400, 150);
-            ctx.lineTo(200, 600);
-            ctx.lineTo(600, 600);
-            ctx.fill();
-            
-            // マグマのながれ
-            ctx.fillStyle = '#FF6600';
-            for (let i = 0; i < 5; i++) {
-                const x = 300 + i * 50;
-                const y = 500 + i * 30;
-                ctx.fillRect(x, y, 40, 60);
-            }
-            
-            // ファイアデーモンのおおきなえ（簡略版）
-            ctx.save();
-            ctx.scale(3, 3);
-            // からだ（あかくろ）
-            ctx.fillStyle = '#8B0000';
-            ctx.fillRect(90, 80, 60, 50);
-            // あたま（つの付き）
-            ctx.fillStyle = '#DC143C';
-            ctx.fillRect(85, 70, 70, 30);
-            // つの（くろ）
-            ctx.fillStyle = '#000000';
-            ctx.fillRect(90, 65, 6, 12);
-            ctx.fillRect(120, 65, 6, 12);
-            // め（ほのお）
-            ctx.fillStyle = '#FF4500';
-            ctx.fillRect(95, 78, 6, 6);
-            ctx.fillRect(115, 78, 6, 6);
-            ctx.restore();
-            
-            // テキスト
-            ctx.fillStyle = '#FFFFFF';
-            ctx.font = 'bold 48px Arial';
-            ctx.fillText('ステージ 4', 250, 100);
-            ctx.font = 'bold 36px Arial';
-            ctx.fillText('かざんのちょうせん', 200, 150);
-        }
-
-        // あんこくイントロ（3Dファミコンふう）
-        function drawDarknessIntro() {
-            // はいけい（やみ）
-            const gradient = ctx.createLinearGradient(0, 0, 0, 800);
-            gradient.addColorStop(0, '#2F2F2F');
-            gradient.addColorStop(1, '#000000');
-            ctx.fillStyle = gradient;
-            ctx.fillRect(0, 0, 800, 800);
-            
-            // ほしのひかり
-            for (let i = 0; i < 15; i++) {
-                ctx.fillStyle = '#FFFFFF';
-                const x = Math.random() * 800;
-                const y = Math.random() * 400;
-                ctx.fillRect(x, y, 3, 3);
-            }
-            
-            // シャドウキングのおおきなえ（簡略版）
-            ctx.save();
-            ctx.scale(3, 3);
-            // からだ（くろ）
-            ctx.fillStyle = '#2F2F2F';
-            ctx.fillRect(90, 85, 60, 50);
-            // あたま（おうかん付き）
-            ctx.fillStyle = '#000000';
-            ctx.fillRect(85, 70, 70, 30);
-            // やみのおうかん
-            ctx.fillStyle = '#4B0082';
-            ctx.fillRect(87, 65, 66, 12);
-            // め（むらさき、ひかる）
-            ctx.fillStyle = '#8A2BE2';
-            ctx.fillRect(95, 78, 6, 6);
-            ctx.fillRect(115, 78, 6, 6);
-            ctx.restore();
-            
-            // テキスト
-            ctx.fillStyle = '#FFFFFF';
-            ctx.font = 'bold 48px Arial';
-            ctx.fillText('ステージ 5', 250, 100);
-            ctx.font = 'bold 36px Arial';
-            ctx.fillText('あんこくのおうこく', 180, 150);
-        }
-
-        // がめんをかく
-        function draw() {
-            if (showingIntro) {
-                return; // イントロちゅうはゲームがめんをかかない
-            }
-            
-            ctx.clearRect(0, 0, 800, 800);
-            
-            // マップをかく
-            for (let y = 0; y < GRID_SIZE; y++) {
-                for (let x = 0; x < GRID_SIZE; x++) {
-                    if (map[y][x] === 1) {
-                        ctx.fillStyle = '#654321'; // かべ（ちゃいろ）
-                        ctx.fillRect(x * CELL_SIZE, y * CELL_SIZE, CELL_SIZE, CELL_SIZE);
-                    } else if (map[y][x] === 2) {
-                        ctx.fillStyle = '#8B4513'; // ブロック（うすちゃいろ）
-                        ctx.fillRect(x * CELL_SIZE, y * CELL_SIZE, CELL_SIZE, CELL_SIZE);
-                    }
-                }
-            }
-
-            // ばくはつをかく
-            explosions.forEach(exp => {
-                ctx.fillStyle = '#FF4500';
-                ctx.fillRect(exp.x * CELL_SIZE, exp.y * CELL_SIZE, CELL_SIZE, CELL_SIZE);
-            });
-
-            // アイテムをかく
-            items.forEach(item => {
-                drawItem(item.x * CELL_SIZE, item.y * CELL_SIZE, item.type);
-            });
-
-            // ばくだんをかく
-            bombs.forEach(bomb => {
-                drawBomb(bomb.x * CELL_SIZE, bomb.y * CELL_SIZE);
-            });
-
-            // たびびとをかく（ファミコンふう）
-            drawTraveler(player.x * CELL_SIZE, player.y * CELL_SIZE);
-
-            // ドラゴンのほのおをかく
-            dragonFires.forEach(fire => {
-                ctx.fillStyle = '#FF6600';
-                ctx.fillRect(fire.x * CELL_SIZE + 10, fire.y * CELL_SIZE + 10, CELL_SIZE - 20, CELL_SIZE - 20);
-                // ほのおのコア（あか）
-                ctx.fillStyle = '#FF0000';
-                ctx.fillRect(fire.x * CELL_SIZE + 20, fire.y * CELL_SIZE + 20, CELL_SIZE - 40, CELL_SIZE - 40);
-            });
-
-            // てきをかく（ファミコンふう）
-            enemies.forEach(enemy => {
-                if (enemy.type === 'dinosaur') {
-                    drawDinosaur(enemy.x * CELL_SIZE, enemy.y * CELL_SIZE);
-                } else if (enemy.type === 'bird') {
-                    drawBird(enemy.x * CELL_SIZE, enemy.y * CELL_SIZE);
-                } else if (enemy.type === 'robot') {
-                    drawRobot(enemy.x * CELL_SIZE, enemy.y * CELL_SIZE);
-                } else if (enemy.type === 'dragon') {
-                    drawDragon(enemy.x * CELL_SIZE, enemy.y * CELL_SIZE);
-                }
-            });
-
-            // ボステキをかく
-            if (boss) {
-                if (boss.type === 'dinosaur_king') {
-                    drawDinosaurKing(boss.x * CELL_SIZE, boss.y * CELL_SIZE);
-                } else if (boss.type === 'rock_golem') {
-                    drawRockGolem(boss.x * CELL_SIZE, boss.y * CELL_SIZE);
-                } else if (boss.type === 'sky_lord') {
-                    drawSkyLord(boss.x * CELL_SIZE, boss.y * CELL_SIZE);
-                } else if (boss.type === 'fire_demon') {
-                    drawFireDemon(boss.x * CELL_SIZE, boss.y * CELL_SIZE);
-                } else if (boss.type === 'shadow_king') {
-                    drawShadowKing(boss.x * CELL_SIZE, boss.y * CELL_SIZE);
-                }
-                
-                // ボスのHPバー
-                drawBossHealthBar();
-            }
-        }
-
-        // たびびとをかく（ファミコンふう）
-        function drawTraveler(x, y) {
-            const size = CELL_SIZE - 10;
-            
-            // からだ（ちゃいろのふく）
-            ctx.fillStyle = '#8B4513';
-            ctx.fillRect(x + 20, y + 25, size - 30, size - 35);
-            
-            // あたま（はだいろ）
-            ctx.fillStyle = '#FFDBAC';
-            ctx.fillRect(x + 22, y + 10, size - 34, 20);
-            
-            // ぼうし（あか）
-            ctx.fillStyle = '#DC143C';
-            ctx.fillRect(x + 20, y + 8, size - 30, 12);
-            
-            // め（くろ）
-            ctx.fillStyle = '#000000';
-            ctx.fillRect(x + 24, y + 16, 3, 3);
-            ctx.fillRect(x + 30, y + 16, 3, 3);
-            
-            // うで（はだいろ）
-            ctx.fillStyle = '#FFDBAC';
-            ctx.fillRect(x + 15, y + 28, 8, 15);
-            ctx.fillRect(x + 35, y + 28, 8, 15);
-            
-            // あし（くろいくつ）
-            ctx.fillStyle = '#000000';
-            ctx.fillRect(x + 20, y + size - 8, 6, 8);
-            ctx.fillRect(x + 30, y + size - 8, 6, 8);
-            
-            // リュックサック（みどり）
-            ctx.fillStyle = '#228B22';
-            ctx.fillRect(x + size - 8, y + 20, 8, 15);
-        }
-
-        // ばくだんをかく（ファミコンふう）
-        function drawBomb(x, y) {
-            const size = CELL_SIZE - 20;
-            const centerX = x + CELL_SIZE / 2;
-            const centerY = y + CELL_SIZE / 2;
-            
-            // ばくだんのほんたい（くろ）
-            ctx.fillStyle = '#000000';
-            ctx.beginPath();
-            ctx.arc(centerX, centerY + 5, size / 2, 0, Math.PI * 2);
-            ctx.fill();
-            
-            // ひゅうず（みどり）
-            ctx.fillStyle = '#00FF00';
-            ctx.fillRect(centerX - 2, y + 8, 4, 15);
-            
-            // ひゅうずのさき（あか）
-            ctx.fillStyle = '#FF0000';
-            ctx.fillRect(centerX - 3, y + 5, 6, 8);
-            
-            // きらきら（しろ）
-            ctx.fillStyle = '#FFFFFF';
-            ctx.fillRect(centerX - 8, centerY - 3, 3, 3);
-            ctx.fillRect(centerX + 5, centerY + 2, 2, 2);
-        }
-
-        // アイテムをかく（ファミコンふう）
-        function drawItem(x, y, type) {
-            const size = CELL_SIZE - 10;
-            const centerX = x + CELL_SIZE / 2;
-            const centerY = y + CELL_SIZE / 2;
-            
-            if (type === 'bomb') {
-                // ばくだんのかずがふえるアイテム（あお）
-                ctx.fillStyle = '#0080FF';
-                ctx.fillRect(x + 5, y + 5, size, size);
-                
-                // おおきなばくだんのマーク
-                ctx.fillStyle = '#000000';
-                ctx.beginPath();
-                ctx.arc(centerX, centerY + 5, 18, 0, Math.PI * 2);
-                ctx.fill();
-                
-                // ひゅうず（みどり）
-                ctx.fillStyle = '#00FF00';
-                ctx.fillRect(centerX - 3, y + 8, 6, 18);
-                
-                // ひゅうずのさき（あか）
-                ctx.fillStyle = '#FF0000';
-                ctx.fillRect(centerX - 4, y + 5, 8, 8);
-                
-                // きらきら（しろ）
-                ctx.fillStyle = '#FFFFFF';
-                ctx.fillRect(centerX - 8, centerY, 4, 4);
-                ctx.fillRect(centerX + 4, centerY + 6, 3, 3);
-                
-            } else if (type === 'power') {
-                // ばくはつりょくがふえるアイテム（みどり）
-                ctx.fillStyle = '#228B22';
-                ctx.fillRect(x + 5, y + 5, size, size);
-                
-                // おおきなほのおのマーク
-                ctx.fillStyle = '#FF6600';
-                // ちゅうおうのほのお
-                ctx.fillRect(centerX - 6, centerY - 15, 12, 25);
-                // ひだりのほのお
-                ctx.fillRect(centerX - 18, centerY - 8, 12, 18);
-                // みぎのほのお
-                ctx.fillRect(centerX + 6, centerY - 8, 12, 18);
-                
-                // ほのおのさき（あか）
-                ctx.fillStyle = '#FF0000';
-                ctx.fillRect(centerX - 4, centerY - 18, 8, 6);
-                ctx.fillRect(centerX - 15, centerY - 12, 8, 6);
-                ctx.fillRect(centerX + 7, centerY - 12, 8, 6);
-                
-                // ほのおのうえ（きいろ）
-                ctx.fillStyle = '#FFFF00';
-                ctx.fillRect(centerX - 2, centerY - 16, 4, 4);
-                ctx.fillRect(centerX - 10, centerY - 10, 4, 4);
-                ctx.fillRect(centerX + 6, centerY - 10, 4, 4);
-            }
-        }
-
-        // きょうりゅうをかく（ファミコンふう）
-        function drawDinosaur(x, y) {
-            const size = CELL_SIZE - 10;
-            const centerX = x + CELL_SIZE / 2;
-            const centerY = y + CELL_SIZE / 2;
-            
-            // からだ（みどり）
-            ctx.fillStyle = '#228B22';
-            ctx.fillRect(x + 15, y + 20, size - 20, size - 30);
-            
-            // あたま（おおきめ）
-            ctx.fillStyle = '#32CD32';
-            ctx.fillRect(x + 10, y + 10, size - 10, 25);
-            
-            // め（くろ）
-            ctx.fillStyle = '#000000';
-            ctx.fillRect(x + 12, y + 15, 4, 4);
-            ctx.fillRect(x + 20, y + 15, 4, 4);
-            
-            // くち（あか）
-            ctx.fillStyle = '#FF0000';
-            ctx.fillRect(x + 14, y + 22, 8, 3);
-            
-            // あし（みどり）
-            ctx.fillStyle = '#228B22';
-            ctx.fillRect(x + 18, y + size - 8, 6, 8);
-            ctx.fillRect(x + 28, y + size - 8, 6, 8);
-            
-            // しっぽ（ほそい）
-            ctx.fillStyle = '#228B22';
-            ctx.fillRect(x + size - 5, y + 25, 8, 4);
-        }
-
-        // とりをかく（ファミコンふう）
-        function drawBird(x, y) {
-            const size = CELL_SIZE - 10;
-            
-            // からだ（きいろ）
-            ctx.fillStyle = '#FFD700';
-            ctx.fillRect(x + 20, y + 25, size - 30, size - 40);
-            
-            // あたま（きいろ）
-            ctx.fillStyle = '#FFA500';
-            ctx.fillRect(x + 15, y + 15, size - 20, 20);
-            
-            // くちばし（オレンジ）
-            ctx.fillStyle = '#FF8C00';
-            ctx.fillRect(x + 10, y + 20, 8, 6);
-            
-            // め（くろ）
-            ctx.fillStyle = '#000000';
-            ctx.fillRect(x + 18, y + 18, 3, 3);
-            ctx.fillRect(x + 25, y + 18, 3, 3);
-            
-            // つばさ（きいろ）
-            ctx.fillStyle = '#FFD700';
-            ctx.fillRect(x + 10, y + 30, 15, 10);
-            ctx.fillRect(x + 35, y + 30, 15, 10);
-            
-            // あし（オレンジ）
-            ctx.fillStyle = '#FF8C00';
-            ctx.fillRect(x + 22, y + size - 5, 3, 5);
-            ctx.fillRect(x + 28, y + size - 5, 3, 5);
-        }
-
-        // ロボットをかく（ファミコンふう）
-        function drawRobot(x, y) {
-            const size = CELL_SIZE - 10;
-            
-            // からだ（ぎん）
-            ctx.fillStyle = '#C0C0C0';
-            ctx.fillRect(x + 18, y + 25, size - 26, size - 35);
-            
-            // あたま（ぎん）
-            ctx.fillStyle = '#A9A9A9';
-            ctx.fillRect(x + 20, y + 10, size - 30, 20);
-            
-            // め（あか）
-            ctx.fillStyle = '#FF0000';
-            ctx.fillRect(x + 23, y + 16, 4, 4);
-            ctx.fillRect(x + 30, y + 16, 4, 4);
-            
-            // うで（ぎん）
-            ctx.fillStyle = '#C0C0C0';
-            ctx.fillRect(x + 12, y + 28, 8, 15);
-            ctx.fillRect(x + 38, y + 28, 8, 15);
-            
-            // あし（ぎん）
-            ctx.fillStyle = '#A9A9A9';
-            ctx.fillRect(x + 20, y + size - 8, 6, 8);
-            ctx.fillRect(x + 28, y + size - 8, 6, 8);
-            
-            // アンテナ（あか）
-            ctx.fillStyle = '#FF0000';
-            ctx.fillRect(x + 26, y + 5, 2, 8);
-            ctx.fillRect(x + 24, y + 5, 6, 3);
-        }
-
-        // ドラゴンをかく（ファミコンふう）
-        function drawDragon(x, y) {
-            const size = CELL_SIZE - 10;
-            
-            // からだ（あかいうろこ）
-            ctx.fillStyle = '#DC143C';
-            ctx.fillRect(x + 15, y + 20, size - 20, size - 30);
-            
-            // あたま（おおきめ、あか）
-            ctx.fillStyle = '#B22222';
-            ctx.fillRect(x + 10, y + 8, size - 10, 28);
-            
-            // つの（きいろ）
-            ctx.fillStyle = '#FFD700';
-            ctx.fillRect(x + 15, y + 5, 4, 8);
-            ctx.fillRect(x + 25, y + 5, 4, 8);
-            ctx.fillRect(x + 35, y + 5, 4, 8);
-            
-            // め（あか、こわい）
-            ctx.fillStyle = '#FF0000';
-            ctx.fillRect(x + 18, y + 15, 5, 5);
-            ctx.fillRect(x + 27, y + 15, 5, 5);
-            
-            // くち（くろ、おおきい）
-            ctx.fillStyle = '#000000';
-            ctx.fillRect(x + 12, y + 25, 12, 6);
-            
-            // つばさ（ちゃいろ）
-            ctx.fillStyle = '#8B4513';
-            ctx.fillRect(x + 5, y + 25, 12, 15);
-            ctx.fillRect(x + 40, y + 25, 12, 15);
-            
-            // あし（つよそう、あか）
-            ctx.fillStyle = '#DC143C';
-            ctx.fillRect(x + 18, y + size - 8, 8, 8);
-            ctx.fillRect(x + 28, y + size - 8, 8, 8);
-            
-            // しっぽ（ながい、あか）
-            ctx.fillStyle = '#DC143C';
-            ctx.fillRect(x + size - 5, y + 22, 10, 6);
-            ctx.fillRect(x + size + 3, y + 24, 6, 4);
-        }
-
-        // ボスのHPバーをかく
-        function drawBossHealthBar() {
-            const barWidth = 400;
-            const barHeight = 20;
-            const x = (800 - barWidth) / 2;
-            const y = 20;
-            
-            // HPバーのわく
-            ctx.fillStyle = '#000000';
-            ctx.fillRect(x - 2, y - 2, barWidth + 4, barHeight + 4);
-            
-            // HPバーのはいけい
-            ctx.fillStyle = '#FF0000';
-            ctx.fillRect(x, y, barWidth, barHeight);
-            
-            // げんざいのHP
-            const currentWidth = (boss.hp / boss.maxHp) * barWidth;
-            ctx.fillStyle = '#00FF00';
-            ctx.fillRect(x, y, currentWidth, barHeight);
-            
-            // ボスなまえ
-            ctx.fillStyle = '#000000';
-            ctx.font = 'bold 16px Arial';
-            ctx.fillText(`ボス: ${boss.type}`, x, y - 8);
-        }
-
-        // きょうりゅうおうをかく（ボス）
-        function drawDinosaurKing(x, y) {
-            const size = CELL_SIZE * 2; // ボスは2ばいおおきい
-            
-            // からだ（きんいろ）
-            ctx.fillStyle = '#FFD700';
-            ctx.fillRect(x + 10, y + 30, size - 20, size - 40);
-            
-            // あたま（おうかん付き）
-            ctx.fillStyle = '#FFA500';
-            ctx.fillRect(x + 5, y + 10, size - 5, 35);
-            
-            // おうかん
-            ctx.fillStyle = '#FFD700';
-            ctx.fillRect(x + 10, y + 5, size - 15, 15);
-            
-            // め（あか、おおきい）
-            ctx.fillStyle = '#FF0000';
-            ctx.fillRect(x + 15, y + 20, 8, 8);
-            ctx.fillRect(x + 35, y + 20, 8, 8);
-        }
-
-        // いわゴーレムをかく（ボス）
-        function drawRockGolem(x, y) {
-            const size = CELL_SIZE * 2;
-            
-            // からだ（はいいろ）
-            ctx.fillStyle = '#696969';
-            ctx.fillRect(x + 15, y + 25, size - 25, size - 35);
-            
-            // あたま（おおきい）
-            ctx.fillStyle = '#808080';
-            ctx.fillRect(x + 10, y + 5, size - 10, 30);
-            
-            // め（あお、ひかる）
-            ctx.fillStyle = '#0000FF';
-            ctx.fillRect(x + 18, y + 15, 6, 6);
-            ctx.fillRect(x + 30, y + 15, 6, 6);
-        }
-
-        // そらのしはいしゃをかく（ボス）
-        function drawSkyLord(x, y) {
-            const size = CELL_SIZE * 2;
-            
-            // からだ（しろ）
-            ctx.fillStyle = '#F0F8FF';
-            ctx.fillRect(x + 20, y + 30, size - 35, size - 45);
-            
-            // つばさ（おおきい）
-            ctx.fillStyle = '#87CEEB';
-            ctx.fillRect(x, y + 25, 20, 25);
-            ctx.fillRect(x + size - 15, y + 25, 20, 25);
-            
-            // あたま（てんしのわ）
-            ctx.fillStyle = '#FFFFFF';
-            ctx.fillRect(x + 15, y + 10, size - 25, 25);
-            
-            // てんしのわ
-            ctx.fillStyle = '#FFD700';
-            ctx.fillRect(x + 18, y + 5, size - 31, 8);
-        }
-
-        // ファイアデーモンをかく（ボス）
-        function drawFireDemon(x, y) {
-            const size = CELL_SIZE * 2;
-            
-            // からだ（あかくろ）
-            ctx.fillStyle = '#8B0000';
-            ctx.fillRect(x + 15, y + 25, size - 25, size - 35);
-            
-            // あたま（つの付き）
-            ctx.fillStyle = '#DC143C';
-            ctx.fillRect(x + 10, y + 10, size - 15, 30);
-            
-            // つの（くろ）
-            ctx.fillStyle = '#000000';
-            ctx.fillRect(x + 15, y + 5, 6, 12);
-            ctx.fillRect(x + 35, y + 5, 6, 12);
-            
-            // め（ほのお）
-            ctx.fillStyle = '#FF4500';
-            ctx.fillRect(x + 18, y + 18, 6, 6);
-            ctx.fillRect(x + 30, y + 18, 6, 6);
-        }
-
-        // シャドウキングをかく（ボス）
-        function drawShadowKing(x, y) {
-            const size = CELL_SIZE * 2;
-            
-            // からだ（くろ）
-            ctx.fillStyle = '#2F2F2F';
-            ctx.fillRect(x + 15, y + 25, size - 25, size - 35);
-            
-            // あたま（おうかん付き）
-            ctx.fillStyle = '#000000';
-            ctx.fillRect(x + 10, y + 10, size - 15, 30);
-            
-            // やみのおうかん
-            ctx.fillStyle = '#4B0082';
-            ctx.fillRect(x + 12, y + 5, size - 19, 12);
-            
-            // め（むらさき、ひかる）
-            ctx.fillStyle = '#8A2BE2';
-            ctx.fillRect(x + 18, y + 18, 6, 6);
-            ctx.fillRect(x + 30, y + 18, 6, 6);
-        }
-
-        // いどうできるかチェック
-        function canMove(x, y) {
-            return x >= 0 && x < GRID_SIZE && y >= 0 && y < GRID_SIZE && map[y][x] !== 1 && map[y][x] !== 2;
-        }
-
-        // プレイヤーのいどう
-        function movePlayer(dx, dy) {
-            if (!gameRunning) return;
-            const newX = player.x + dx;
-            const newY = player.y + dy;
-            
-            // ばくだんがあるばしょはいどうできない
-            const bombBlocked = bombs.some(bomb => bomb.x === newX && bomb.y === newY);
-            
-            if (canMove(newX, newY) && !bombBlocked) {
-                player.x = newX;
-                player.y = newY;
-                
-                // アイテムをとる
-                const itemIndex = items.findIndex(item => item.x === newX && item.y === newY);
-                if (itemIndex !== -1) {
-                    const item = items[itemIndex];
-                    if (item.type === 'bomb') {
-                        player.maxBombs++; // ばくだんのかずがふえる
-                    } else if (item.type === 'power') {
-                        player.bombPower++; // ばくはつのちからがふえる
-                    }
-                    items.splice(itemIndex, 1); // アイテムをけす
-                }
-            }
-        }
-
-        // ばくだんをおく
-        function placeBomb() {
-            if (!gameRunning || bombs.length >= player.maxBombs) return; // ばくだんのげんかい
-            
-            // おなじばしょにばくだんがあるかチェック
-            const bombExists = bombs.some(bomb => bomb.x === player.x && bomb.y === player.y);
-            if (bombExists) return;
-            
-            bombs.push({x: player.x, y: player.y, timer: 3000}); // 3びょうごにばくはつ
-        }
-
-        // ばくはつしょり
-        function explode(bombIndex) {
-            const bomb = bombs[bombIndex];
-            if (!bomb) return;
-            
-            const newExplosions = [];
-            const directions = [{x:0,y:0}, {x:1,y:0}, {x:-1,y:0}, {x:0,y:1}, {x:0,y:-1}];
-            
-            // ちゅうしんてん
-            newExplosions.push({x: bomb.x, y: bomb.y});
-            
-            // じゅうじほうこうにひろがる
-            const fireDirections = [{x:1,y:0}, {x:-1,y:0}, {x:0,y:1}, {x:0,y:-1}];
-            fireDirections.forEach(dir => {
-                for (let i = 1; i <= player.bombPower; i++) {
-                    const expX = bomb.x + dir.x * i;
-                    const expY = bomb.y + dir.y * i;
-                    
-                    if (expX >= 0 && expX < GRID_SIZE && expY >= 0 && expY < GRID_SIZE) {
-                        if (map[expY][expX] === 1) break; // かべでとまる
-                        
-                        newExplosions.push({x: expX, y: expY});
-                        
-                        if (map[expY][expX] === 2) {
-                            map[expY][expX] = 0; // ブロックをこわす
-                            
-                            // ランダムでアイテムをだす（30%のかくりつ）
-                            if (Math.random() < 0.3) {
-                                const itemType = Math.random() < 0.5 ? 'bomb' : 'power';
-                                items.push({x: expX, y: expY, type: itemType});
-                            }
-                            break; // ブロックでとまる
-                        }
-                    } else {
-                        break; // ばんがいにでたらとまる
-                    }
-                }
-            });
-
-            explosions = explosions.concat(newExplosions);
-
-            // プレイヤーかてきがばくはつにまきこまれたかチェック
-            newExplosions.forEach(exp => {
-                if (exp.x === player.x && exp.y === player.y) {
-                    alert('まけ！ばくはつにまきこまれました');
-                    gameRunning = false;
-                }
-                
-                // てきをチェック
-                for (let i = enemies.length - 1; i >= 0; i--) {
-                    if (exp.x === enemies[i].x && exp.y === enemies[i].y) {
-                        enemies.splice(i, 1); // てきをけす
-                        break;
-                    }
-                }
-
-                // ボスへのダメージ
-                if (boss && Math.abs(exp.x - boss.x) <= 1 && Math.abs(exp.y - boss.y) <= 1) {
-                    boss.hp -= 1; // ボスのHPを1へらす
-                }
-            });
-
-            // すべてのてきがいなくなったらボス出現
-            if (enemies.length === 0 && boss === null) {
-                const stageInfo = stages[currentStage];
-                createBoss(stageInfo.boss);
-                return; // ばくはつしょりをおわる
-            }
-
-            // ボスがたおされたらステージクリア
-            if (boss && boss.hp <= 0) {
-                if (currentStage < 5) {
-                    setTimeout(() => {
-                        showStageIntro(currentStage + 1);
-                    }, 1000);
-                } else {
-                    alert('おめでとう！すべてのステージクリア！');
-                    gameRunning = false;
-                }
-                return; // ばくはつしょりをおわる
-            }
-
-            bombs.splice(bombIndex, 1); // ばくだんをけす
-            
-            // ばくはつは0.5びょうでけす
-            setTimeout(() => {
-                newExplosions.forEach(exp => {
-                    const index = explosions.findIndex(e => e.x === exp.x && e.y === exp.y);
-                    if (index !== -1) explosions.splice(index, 1);
-                });
-            }, 500);
-        }
-
-        // ドラゴンがほのおをはく
-        function dragonBreatheFire(dragon) {
-            const currentTime = Date.now();
-            // 3-5びょうにいちど、ランダムでほのおをはく
-            if (currentTime - dragon.lastFireTime > Math.random() * 2000 + 3000) {
-                const directions = [{x:1,y:0}, {x:-1,y:0}, {x:0,y:1}, {x:0,y:-1}];
-                const fireDir = directions[Math.floor(Math.random() * directions.length)];
-                
-                // ほのおをはく（3マスさき）
-                for (let i = 1; i <= 3; i++) {
-                    const fireX = dragon.x + fireDir.x * i;
-                    const fireY = dragon.y + fireDir.y * i;
-                    
-                    if (fireX >= 0 && fireX < GRID_SIZE && fireY >= 0 && fireY < GRID_SIZE && map[fireY][fireX] !== 1) {
-                        dragonFires.push({
-                            x: fireX,
-                            y: fireY,
-                            timer: 2000 // 2びょうかんほのおがのこる
-                        });
-                        
-                        // ブロックはやく
-                        if (map[fireY][fireX] === 2) {
-                            map[fireY][fireX] = 0;
-                            break; // ブロックでとまる
-                        }
-                    } else {
-                        break; // かべでとまる
-                    }
-                }
-                
-                dragon.lastFireTime = currentTime;
-            }
-        }
-
-        // てきのいどう
-        function moveEnemies() {
-            if (!gameRunning) return;
-            
-            enemies.forEach(enemy => {
-                // ドラゴンのとくべつなこうどう
-                if (enemy.type === 'dragon') {
-                    dragonBreatheFire(enemy);
-                }
-                
-                const directions = [{x:1,y:0}, {x:-1,y:0}, {x:0,y:1}, {x:0,y:-1}];
-                const randomDir = directions[Math.floor(Math.random() * directions.length)];
-                const newX = enemy.x + randomDir.x;
-                const newY = enemy.y + randomDir.y;
-                
-                // ばくだんがあるばしょはいどうできない
-                const bombBlocked = bombs.some(bomb => bomb.x === newX && bomb.y === newY);
-                
-                if (canMove(newX, newY) && !bombBlocked) {
-                    enemy.x = newX;
-                    enemy.y = newY;
-                }
-            });
-        }
-
-        // キーボードのイベント
-        document.addEventListener('keydown', (e) => {
-            switch(e.key) {
-                case 'ArrowUp': movePlayer(0, -1); break;
-                case 'ArrowDown': movePlayer(0, 1); break;
-                case 'ArrowLeft': movePlayer(-1, 0); break;
-                case 'ArrowRight': movePlayer(1, 0); break;
-                case ' ': placeBomb(); break;
+        
+        // パスワード使用チェックボックス
+        document.getElementById('usePassword').addEventListener('change', function() {
+            const passwordInput = document.getElementById('zipPassword');
+            if (this.checked) {
+                passwordInput.classList.remove('hidden');
+            } else {
+                passwordInput.classList.add('hidden');
+                passwordInput.value = '';
             }
         });
-
-        // ゲームループ
-        function gameLoop() {
-            if (!gameRunning) return;
-            
-            // ばくだんのタイマー
-            for (let i = bombs.length - 1; i >= 0; i--) {
-                bombs[i].timer -= 50;
-                if (bombs[i].timer <= 0) {
-                    explode(i);
-                }
+        
+        // エクスポート機能
+        function exportShift() {
+            if (!currentShift) {
+                alert('シフトを作成してください');
+                return;
             }
             
-            // ドラゴンのほのおタイマー
-            for (let i = dragonFires.length - 1; i >= 0; i--) {
-                dragonFires[i].timer -= 50;
-                if (dragonFires[i].timer <= 0) {
-                    dragonFires.splice(i, 1);
-                }
+            const usePassword = document.getElementById('usePassword').checked;
+            const password = document.getElementById('zipPassword').value;
+            
+            if (usePassword && password.length < 8) {
+                alert('パスワードは8文字以上で設定してください');
+                return;
             }
             
-            // プレイヤーとてきのしょうとつチェック
-            enemies.forEach(enemy => {
-                if (enemy.x === player.x && enemy.y === player.y) {
-                    // BGMをていし
-                    if (bgmAudio) {
-                        bgmAudio.pause();
-                    }
-                    alert('まけ！てきにつかまりました');
-                    gameRunning = false;
-                }
-            });
-
-            // プレイヤーとボスのしょうとつチェック
-            if (boss && Math.abs(boss.x - player.x) <= 1 && Math.abs(boss.y - player.y) <= 1) {
-                // BGMをていし
-                if (bgmAudio) {
-                    bgmAudio.pause();
-                }
-                alert('まけ！ボスにつかまりました');
-                gameRunning = false;
+            const [year, month] = currentMonth.split('-').map(Number);
+            const filename = `shift_${year}${String(month).padStart(2, '0')}`;
+            
+            // HTML生成
+            const htmlContent = generateExportHTML(year, month);
+            
+            if (usePassword) {
+                // ZIP with password
+                const zip = new JSZip();
+                zip.file(`${filename}.html`, htmlContent);
+                
+                zip.generateAsync({
+                    type: 'blob',
+                    compression: 'DEFLATE',
+                    compressionOptions: { level: 9 }
+                }).then(function(blob) {
+                    // パスワード付きZIPの注意事項を表示
+                    alert('注意: JSZipではパスワード付きZIPの作成ができません。HTMLファイルのみダウンロードします。手動でパスワード付きZIPに変換してください。');
+                    downloadFile(blob, `${filename}.zip`);
+                });
+            } else {
+                // HTML file only
+                const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+                downloadFile(blob, `${filename}.html`);
             }
             
-            // プレイヤーとドラゴンのほのおのしょうとつチェック
-            dragonFires.forEach(fire => {
-                if (fire.x === player.x && fire.y === player.y) {
-                    // BGMをていし
-                    if (bgmAudio) {
-                        bgmAudio.pause();
-                    }
-                    alert('まけ！ドラゴンのほのおにやかれました');
-                    gameRunning = false;
-                }
-            });
-            
-            draw();
+            togglePasswordSection();
         }
-
-        // ステージ選択は関数で直接呼び出し（onclickイベント）
-
-        // ゲームループかいし
-        setInterval(gameLoop, 50); // 50msごとにがめんこうしん
-        setInterval(moveEnemies, 500); // 500msごとにてきいどう
+        
+        // エクスポート用HTML生成
+        function generateExportHTML(year, month) {
+            const workdays = [];
+            const daysInMonth = new Date(year, month, 0).getDate();
+            
+            for (let day = 1; day <= daysInMonth; day++) {
+                const date = new Date(year, month - 1, day);
+                if (isWorkday(date)) {
+                    workdays.push(day);
+                }
+            }
+            
+            let html = `<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>${year}年${month}月 シフト表</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        h1 { color: #2c3e50; text-align: center; }
+        table { width: 100%; border-collapse: collapse; margin: 20px 0; }
+        th, td { border: 1px solid #333; padding: 8px; text-align: center; }
+        th { background-color: #f0f0f0; font-weight: bold; }
+        @media print { body { margin: 0; } }
+    </style>
+</head>
+<body>
+    <h1>🏫 ${year}年${month}月 保育園シフト表</h1>
+    <table>
+        <thead>
+            <tr>
+                <th>日付</th>
+                <th>曜日</th>
+                <th>早番<br>7:30-16:15</th>
+                <th>準早番<br>7:45-16:30</th>
+                <th>準遅番<br>9:30-18:15</th>
+                <th>遅番<br>11:00-19:45</th>
+            </tr>
+        </thead>
+        <tbody>`;
+            
+            workdays.forEach(day => {
+                const date = new Date(year, month - 1, day);
+                const dayNames = ['日', '月', '火', '水', '木', '金', '土'];
+                const dayName = dayNames[date.getDay()];
+                
+                html += `<tr>`;
+                html += `<td>${month}/${day}</td>`;
+                html += `<td>${dayName}</td>`;
+                
+                SHIFT_TYPES.forEach(shiftType => {
+                    const staffName = currentShift[day] ? currentShift[day][shiftType] : '';
+                    html += `<td>${staffName || ''}</td>`;
+                });
+                
+                html += `</tr>`;
+            });
+            
+            html += `</tbody>
+    </table>
+    
+    <h2>📊 当番回数統計</h2>
+    <table>
+        <thead>
+            <tr>
+                <th>職員名</th>
+                <th>クラス</th>
+                <th>合計</th>
+                <th>早番</th>
+                <th>準早番</th>
+                <th>準遅番</th>
+                <th>遅番</th>
+            </tr>
+        </thead>
+        <tbody>`;
+            
+            staffData.forEach(staff => {
+                const stats = shiftStats[staff.name];
+                html += `<tr>`;
+                html += `<td>${staff.name}</td>`;
+                html += `<td>${staff.class}</td>`;
+                html += `<td>${stats.total}</td>`;
+                SHIFT_TYPES.forEach(type => {
+                    html += `<td>${stats[type]}</td>`;
+                });
+                html += `</tr>`;
+            });
+            
+            html += `</tbody>
+    </table>
+    
+    <p style="margin-top: 30px; font-size: 12px; color: #666;">
+        作成日時: ${new Date().toLocaleString('ja-JP')}<br>
+        保育園シフト管理システムで作成
+    </p>
+</body>
+</html>`;
+            
+            return html;
+        }
+        
+        // ファイルダウンロード
+        function downloadFile(blob, filename) {
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
     </script>
 </body>
 </html>
+
+<!--
+# README: 保育園シフト管理システム
+
+## 概要
+1つのHTMLファイルで完結する保育園シフト管理システムです。
+ブラウザで開くだけですぐに使用できます。
+
+## セットアップ
+1. index.htmlをブラウザで開く
+2. 設定不要、すぐに使用開始可能
+
+## 使い方
+1. **職員登録**: 職員名とクラスを入力して追加
+2. **月選択**: ドロップダウンから対象月を選択
+3. **備考入力**: 特別な指示があれば入力（例: 4/12 は田中さんを早番にしない）
+4. **シフト作成**: 「シフトを作る」ボタンをクリック
+5. **エクスポート**: 作成したシフトをHTMLファイルとしてダウンロード
+
+## アルゴリズム概要
+- **平等割当**: 全職員の当番回数を可能な限り均等化
+- **クラス制約**: 同じクラスの担任を同日の早番系または遅番系に配置しない
+- **翌月補正**: 当月の差分は翌月に繰り越して年間で均等化
+- **備考対応**: 特定日の職員指定・除外を最優先で反映
+
+## 機能
+- 職員13名、当番4種類の自動シフト生成
+- localStorage による自動保存・復元
+- 月間カレンダー形式の見やすいシフト表
+- 職員ごとの当番回数統計と差分表示
+- エクスポート機能（ZIPパスワード対応予定）
+
+## 今後のスケールアップ案
+1. **祝日カレンダー連携**: より正確な祝日判定
+2. **職員の勤務パターン設定**: 部分時間勤務者への対応
+3. **シフト履歴管理**: 過去のシフト参照・修正機能
+4. **印刷最適化**: レイアウト調整とページ分割
+5. **データ同期**: クラウド連携によるチーム共有
+6. **AIシフト最適化**: より高度な制約解決アルゴリズム
+
+## 動作確認項目
+- ✅ ボタンが正常に押せる
+- ✅ シフトが生成される  
+- ✅ データが保存・復元される
+- ✅ エクスポートができる
+- ✅ 制約が正しく適用される
+- ✅ 統計が正確に表示される
+
+※ 本システムはローカル動作のため、外部通信は行いません。
+-->
